@@ -38,13 +38,23 @@ class LLMRateLimited(LLMError):
     """429/529/overloaded: retry after a longer pause."""
 
 
+class LLMTimeout(LLMError):
+    """The call ran past its timeout (retried once only: the same prompt usually times out again)."""
+
+
 # Cap concurrent model calls across all threads (each CLI call is a separate node process; the subscription
 # has concurrency limits). Nested map_parallel calls share this cap.
 MAX_CONCURRENT = int(os.environ.get("APPLYKARO_LLM_CONCURRENCY", "4"))
 _slots = threading.BoundedSemaphore(MAX_CONCURRENT)
 
-_FATAL = re.compile(r"(?i)(usage limit|limit reached|resets? at|/login|not logged in|invalid api key|authentication|"
-                    r"unauthori[sz]ed|credit balance|billing|permission denied|organization has been disabled)")
+_FATAL = re.compile(r"(?i)(usage limit|limit reached|hit your .{0,30}limit|\d+-hour limit|weekly limit|\bresets\b|"
+                    r"/login|not logged in|invalid api key|authentication|unauthori[sz]ed|credit balance|billing|"
+                    r"permission denied|organization has been disabled)")
+
+# Circuit breaker: after a fatal error (usage limit, logged out) every call fails fast for a while instead of
+# spawning more CLI processes that will fail the same way.
+FATAL_COOLDOWN_S = 15 * 60
+_fatal: dict = {"until": 0.0, "msg": ""}
 _RATE = re.compile(r"(?i)(rate.?limit|\b429\b|\b529\b|overloaded|too many requests|capacity)")
 
 
@@ -102,7 +112,7 @@ def _ask_cli(system: str, prompt: str, schema: dict, model: str, timeout: int) -
         proc = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout,
                               cwd=str(config.DATA), env=env)
     except subprocess.TimeoutExpired as e:
-        raise LLMError(f"claude CLI timed out after {timeout}s") from e
+        raise LLMTimeout(f"claude CLI timed out after {timeout}s") from e
     except OSError as e:
         raise LLMFatal(f"could not start claude CLI: {e}") from e
     if proc.returncode != 0 and not proc.stdout.strip():
@@ -160,8 +170,11 @@ def ask_json(system: str, prompt: str, schema: dict, model: str = "haiku",
              retries: int = 2, timeout: int = 240) -> dict:
     if FAKE is not None:
         return FAKE(system, prompt, schema, model)
+    if time.time() < _fatal["until"]:
+        raise LLMFatal(f"skipped: earlier call failed fatally ({_fatal['msg'][:200]})")
     fn = _ask_api if backend() == "api" else _ask_cli
     last: Exception | None = None
+    timeouts = 0
     for attempt in range(retries + 1):
         try:
             with _slots:
@@ -170,11 +183,13 @@ def ask_json(system: str, prompt: str, schema: dict, model: str = "haiku",
             if miss:
                 raise LLMError(f"response missing required keys {miss}")
             return out
-        except LLMFatal:
+        except LLMFatal as e:
+            _fatal.update(until=time.time() + FATAL_COOLDOWN_S, msg=str(e))
             raise  # retrying cannot fix login/usage-limit problems; surface it now
         except Exception as e:  # noqa: BLE001
             last = e
-            if attempt == retries:
+            timeouts += isinstance(e, LLMTimeout)
+            if attempt == retries or timeouts >= 2:
                 break
             if isinstance(e, LLMRateLimited):
                 time.sleep(20 * (attempt + 1) + random.uniform(0, 10))

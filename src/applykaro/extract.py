@@ -349,7 +349,10 @@ def extract_pending(limit: int = 300, log=print) -> dict:
                 answers[p["id"]] = by_idx[i]
             else:
                 missing.append(p)
-    if missing:  # second chance in small batches (model skipped an idx, or a whole call failed)
+    fatal = next((r for r in results if isinstance(r, llm.LLMFatal)), None)
+    if missing and fatal:
+        log(f"[extract] stopping: {fatal}")
+    elif missing:  # second chance in small batches (model skipped an idx, or a whole call failed)
         log(f"[extract] retrying {len(missing)} posts in small batches")
         small = [missing[i:i + 3] for i in range(0, len(missing), 3)]
         for batch, res in zip(small, llm.map_parallel(run, small, workers=4)):

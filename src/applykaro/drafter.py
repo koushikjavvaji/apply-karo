@@ -96,6 +96,9 @@ def draft_for_job(job_id: int, model: str | None = None) -> dict:
     to = out.get("to", "").strip().lower()
     if to not in j["apply_emails"]:
         to = j["apply_emails"][0] if j["apply_emails"] else ""
+    # posts like "send CV to hr@x.com, cc rahul@x.com" want every address: best one first, max 3 (editable in the UI)
+    if to:
+        to = ", ".join(([to] + [a for a in j["apply_emails"] if a != to])[:3])
     body = _clean_body(out["body"])
     subject = _fix_subject(out["subject"].strip(), j.get("summary") or "")
     with db.tx() as c:

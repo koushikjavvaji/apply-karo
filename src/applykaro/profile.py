@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import date
 from pathlib import Path
 
 from . import config, llm
@@ -97,8 +98,11 @@ def build_profile(force: bool = False) -> dict | None:
         raise RuntimeError(f"Could not read text from {path.name} (scanned image PDF?). Export a text PDF.")
     prof = llm.ask_json(
         system=("You turn a resume into a precise structured profile. Never invent facts. "
-                "Proof points must be specific and keep the numbers from the resume."),
-        prompt=f"RESUME:\n{text[:20000]}",
+                "Proof points must be specific and keep the numbers from the resume exactly. "
+                "total_experience_years = full-time work experience up to today (roles marked 'Present' run until today), "
+                "rounded to 0.5; internships do not count unless they are the only experience. "
+                "Copy phone, LinkedIn and GitHub exactly as written (they go into email signatures)."),
+        prompt=f"TODAY: {date.today().isoformat()}\n\nRESUME:\n{text[:20000]}",
         schema=PROFILE_SCHEMA,
         model=config.load_settings().get("model_smart", "opus"),
     )

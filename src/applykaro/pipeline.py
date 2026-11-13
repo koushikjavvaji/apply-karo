@@ -65,6 +65,12 @@ def collect(sources: list[str]) -> dict:
     return stats
 
 
+def llm_blocked() -> str:
+    """Message of a fatal LLM error (usage limit / auth) still in cooldown, else ''."""
+    from . import llm
+    return llm._fatal["msg"] if time.time() < llm._fatal["until"] else ""
+
+
 def _stage(stats: dict, key: str, fn, *a, **kw):
     """Run one stage; record its result or its error, never raise."""
     t0 = time.time()
@@ -97,6 +103,11 @@ def _retry_errors(ids: list[int]) -> dict:
         c.execute(f"UPDATE raw_posts SET status='new' WHERE status='error' AND id IN ({marks})", ids)
     _log(f"[extract] retrying {len(ids)} posts that failed in an earlier run")
     res = extract.extract_pending(log=_log)
+    if llm_blocked():
+        # Claude itself was unavailable (usage limit / logged out): not the posts' fault, keep them for next run
+        with db.tx() as c:
+            c.execute(f"UPDATE raw_posts SET status='error' WHERE status IN ('error','new') AND id IN ({marks})", ids)
+        return {"retried": len(ids), "failed": 0, "deferred": True, **res}
     with db.tx() as c:
         failed = c.execute(f"UPDATE raw_posts SET status='failed' WHERE status IN ('error','new') AND id IN ({marks})",
                            ids).rowcount
@@ -169,7 +180,12 @@ def _run_locked(sources: list[str] | None, draft: bool, reset_log: bool = True) 
             if r is not None:
                 _log(f"[replies] {r}")
         _stage(stats, "followups", drafter.draft_followups, log=_log)
-        errs = [k for k, v in stats.items() if isinstance(v, dict) and "error" in v]
+        blocked = llm_blocked()
+        if blocked:
+            stats["llm_blocked"] = blocked
+            _log("⚠️  Claude was unavailable during this run (usage limit or logged out): " + blocked[:240]
+                 + "\n    Nothing is lost: unprocessed posts are retried automatically on the next run.")
+        errs =[k for k, v in stats.items() if isinstance(v, dict) and "error" in v]
         errs += [f"collect.{k}" for k, v in (stats.get("collect") or {}).items() if "error" in v]
         _log(f"Done in {time.time() - t0:.0f}s" + (f" with problems in: {', '.join(errs)}" if errs else "")
              + ". Dashboard: uv run applykaro serve --open")
