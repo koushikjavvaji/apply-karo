@@ -1,6 +1,7 @@
 """Stage 3: fit score 0-100 per job = LLM judgment of fit + deterministic adjustments."""
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 
 from . import config, db, llm, profile as profile_mod
@@ -35,14 +36,35 @@ Score each job 0-100 for the chance this candidate gets shortlisted:
  70-89 strong (minor gaps)
  50-69 plausible stretch
  <50 weak (wrong function, far too senior, unrelated stack)
-Be strict about seniority: a 1-yr engineer for a '5+ yrs' role is <40. Non-engineering roles (sales, BPO, HR, support) are <15.
+Calibration rules:
+- Seniority: compare the job's minimum years with the candidate's. 1 year short is a stretch (50-69), not a reject.
+  A 1-2 yr engineer for a '5+ yrs', Senior/Staff/Lead/Manager/Architect role is <35.
+- Function: non-engineering roles (sales, BPO, telecalling, HR, analyst/consulting, design, support) are <15.
+  Mobile (Android/iOS), pure frontend, DevOps/SRE, QA/SDET or data-analyst roles for a backend engineer are 15-45.
+- Stack: an adjacent backend stack (Go/Node/Kotlin for a Java/Python backend dev) is a modest gap (-5 to -15), not disqualifying.
+  Full-stack roles that include the candidate's backend language are plausible (45-70).
+- Domain: matching domain (payments/fintech, GenAI/LLM apps) is a strong plus.
+- Eligibility: if the job is restricted to graduation batches that do not include the candidate's year, or is an internship/
+  student program while the candidate already works full time, score <25.
+- Fresher/0-1 yr roles open to the candidate's batch: plausible (45-65), the candidate is slightly over-qualified.
+- Unknown experience (job-alert listings): judge seniority from the title only.
 Reasons must reference specifics from the candidate's profile (skills, domains, proof points)."""
 
 
 def _job_line(j: dict) -> str:
     exp = f"{j['exp_min'] if j['exp_min'] is not None else '?'}-{j['exp_max'] if j['exp_max'] is not None else '?'} yrs"
     return (f"[id={j['id']}] {j['role']} @ {j['company'] or '?'} | {j['location'] or '?'} ({j['work_mode']}) | {exp}"
-            f" | skills: {', '.join(db.pj(j['skills']))[:200]} | {j['summary'][:300]}")
+            f" | skills: {', '.join(db.pj(j['skills']))[:200]} | {_summary_for_prompt(j['summary'])}")
+
+
+def _summary_for_prompt(summary: str) -> str:
+    main, _, note = (summary or "").partition("\nNOTE:")
+    return main[:300] + (f" | NOTE:{note[:200]}" if note else "")
+
+
+def _batches(j: dict) -> list[int]:
+    m = re.search(r"Eligible batches: ([\d, ]+)", j.get("summary") or "")
+    return [int(x) for x in re.findall(r"\d{4}", m.group(1))] if m else []
 
 
 def adjust(base: int, j: dict, settings: dict, prof: dict) -> tuple[int, list[str]]:
@@ -52,6 +74,14 @@ def adjust(base: int, j: dict, settings: dict, prof: dict) -> tuple[int, list[st
     if j.get("exp_min") is not None and j["exp_min"] > max(yrs + 1.5, settings.get("max_experience_years", 3)):
         s -= 15
         notes.append(f"asks {j['exp_min']:g}+ yrs")
+    grad = prof.get("graduation_year")
+    batches = _batches(j)
+    if grad and batches and int(grad) not in batches:
+        s = min(s, 20)
+        notes.append(f"only for {'/'.join(map(str, batches))} batch")
+    if yrs >= 1 and re.search(r"(?i)\bintern(ship)?\b", j.get("role") or ""):
+        s = min(s, 25)
+        notes.append("internship")
     loc = (j.get("location") or "").lower()
     prefs = [p.lower() for p in settings.get("preferred_locations", [])]
     if loc and prefs and (j.get("work_mode") == "remote" or any(p in loc for p in prefs)):
@@ -73,7 +103,7 @@ def adjust(base: int, j: dict, settings: dict, prof: dict) -> tuple[int, list[st
             s += 2
     except ValueError:
         pass
-    if j.get("apply_method") == "unknown":
+    if j.get("apply_method") == "unknown" and not re.search(r"(?i)walk[- ]?in", f"{j.get('role')} {j.get('summary')}"):
         s -= 20
         notes.append("no way to apply found")
     return max(0, min(100, s)), notes
@@ -92,7 +122,8 @@ def score_pending(log=print) -> dict:
     batches = [jobs[i:i + BATCH] for i in range(0, len(jobs), BATCH)]
     log(f"[score] {len(jobs)} jobs in {len(batches)} batches")
     pc = profile_mod.compact(prof)
-    prefs = (f"Candidate preferences: roles={', '.join(settings['target_roles'][:12])}; "
+    prefs = (f"Candidate graduated: {prof.get('graduation_year') or '?'}. "
+             f"Candidate preferences: roles={', '.join(settings['target_roles'][:12])}; "
              f"locations={', '.join(settings['preferred_locations'])}")
 
     def run(batch):

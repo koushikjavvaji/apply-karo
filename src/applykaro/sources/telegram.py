@@ -1,4 +1,7 @@
-"""Telegram source: reads your job groups/channels via the official MTProto API (Telethon)."""
+"""Telegram source: reads your job groups/channels via the official MTProto API (Telethon).
+
+Read-only: never sends, joins or marks anything as read.
+"""
 from __future__ import annotations
 
 import asyncio
@@ -16,6 +19,9 @@ LOGIN_HELP = """
 Telegram will then send a login code to your Telegram app.
 """
 
+MAX_PER_CHAT = 500        # newest messages scanned per chat per run
+MAX_FLOOD_WAIT = 120      # seconds we are willing to sleep on a FloodWait; longer -> skip that chat this run
+
 
 def _client():
     from telethon import TelegramClient
@@ -24,7 +30,9 @@ def _client():
     api_hash = config.env("TELEGRAM_API_HASH")
     if not api_id or not api_hash:
         raise RuntimeError("Telegram not configured. Run: uv run applykaro telegram-login")
-    return TelegramClient(str(config.TELEGRAM_SESSION), int(api_id), api_hash)
+    client = TelegramClient(str(config.TELEGRAM_SESSION), int(api_id), api_hash)
+    client.flood_sleep_threshold = 60  # Telethon sleeps through short flood waits by itself
+    return client
 
 
 def login() -> None:
@@ -39,26 +47,44 @@ def login() -> None:
     async def run():
         client = _client()
         await client.start()  # prompts for phone, code, and 2FA password if set
-        me = await client.get_me()
-        print(f"\nLogged in as {me.first_name} (@{me.username}). Session saved locally.")
-        print("Scanning your groups and channels for job posts (takes ~1 minute)...\n")
-        chats = await discover_job_chats(client)
-        await client.disconnect()
+        try:
+            me = await client.get_me()
+            print(f"\nLogged in as {me.first_name} (@{me.username}). Session saved locally.")
+            print("Scanning your groups and channels for job posts (takes ~1 minute)...\n")
+            chats = await discover_job_chats(client)
+        finally:
+            await client.disconnect()
         s = config.load_settings()
         s["telegram_chats"] = chats
         config.save_settings(s)
         if chats:
-            print(f"Found {len(chats)} job-looking chats (edit anytime in the dashboard):")
+            print(f"Found {len(chats)} job-looking chats (edit anytime in the dashboard Setup tab):")
             for c in chats:
                 print(f"  - {c['title']}  ({c['hits']} job-like posts of last {c['scanned']})")
         else:
-            print("No job-looking chats found. You can pick chats later in the dashboard Settings.")
-        print("\nAll set. You can go to sleep now :)")
+            print("No job-looking chats found. You can pick chats later in the dashboard Setup tab.")
+        print("\nAll set. Next: uv run applykaro gmail-setup")
 
     asyncio.run(run())
 
 
+async def _flood_safe(make_coro, what: str, log=print):
+    """Await make_coro(); on a FloodWait sleep it out once if it is short, else re-raise."""
+    from telethon.errors import FloodWaitError
+
+    try:
+        return await make_coro()
+    except FloodWaitError as e:
+        if e.seconds > MAX_FLOOD_WAIT:
+            raise
+        log(f"[telegram] rate limited on {what}; waiting {e.seconds}s")
+        await asyncio.sleep(e.seconds + 1)
+        return await make_coro()
+
+
 async def discover_job_chats(client, sample: int = 40, min_hits: int = 3) -> list[dict]:
+    from telethon.errors import FloodWaitError
+
     found = []
     async for d in client.iter_dialogs(limit=400):
         if d.is_user:
@@ -70,7 +96,13 @@ async def discover_job_chats(client, sample: int = 40, min_hits: int = 3) -> lis
                     scanned += 1
                     if job_signal(m.message) >= 2:
                         hits += 1
-        except Exception:
+        except FloodWaitError as e:
+            if e.seconds > MAX_FLOOD_WAIT:
+                print(f"Telegram asked us to slow down for {e.seconds}s; stopping the scan here.")
+                break
+            await asyncio.sleep(e.seconds + 1)
+            continue
+        except Exception:  # noqa: BLE001  private/forbidden chats etc.
             continue
         if hits >= min_hits:
             found.append({"id": d.id, "title": d.name, "hits": hits, "scanned": scanned})
@@ -81,66 +113,124 @@ async def discover_job_chats(client, sample: int = 40, min_hits: int = 3) -> lis
 async def list_all_chats() -> list[dict]:
     client = _client()
     await client.connect()
-    if not await client.is_user_authorized():
-        raise RuntimeError("Telegram session expired. Run: uv run applykaro telegram-login")
-    out = []
-    async for d in client.iter_dialogs(limit=400):
-        if not d.is_user:
-            out.append({"id": d.id, "title": d.name})
-    await client.disconnect()
-    return out
+    try:
+        if not await client.is_user_authorized():
+            raise RuntimeError("Telegram session expired. Run: uv run applykaro telegram-login")
+        out = []
+        async for d in client.iter_dialogs(limit=400):
+            if not d.is_user:
+                out.append({"id": d.id, "title": d.name})
+        return out
+    finally:
+        await client.disconnect()
 
 
-def _msg_link(entity, msg_id: int) -> str:
+def msg_link(entity, msg_id: int) -> str:
+    """Public link to a message.
+
+    Public chats: https://t.me/<username>/<id>. Private supergroups/channels: https://t.me/c/<channel_id>/<id>
+    where channel_id is the bare Channel.id (the -100 prefix of the 'marked' peer id stripped).
+    Small legacy groups (types.Chat) have no message links at all.
+    """
     username = getattr(entity, "username", None)
+    if not username:
+        for u in getattr(entity, "usernames", None) or []:  # collectible / multiple usernames
+            if getattr(u, "active", False):
+                username = u.username
+                break
     if username:
         return f"https://t.me/{username}/{msg_id}"
-    eid = getattr(entity, "id", None)
-    return f"https://t.me/c/{eid}/{msg_id}" if eid else ""
+    from telethon.tl.types import Channel
+
+    if isinstance(entity, Channel):
+        return f"https://t.me/c/{entity.id}/{msg_id}"
+    return ""
 
 
-async def _fetch(chats: list[dict], since: datetime) -> list[dict]:
-    client = _client()
-    await client.connect()
-    if not await client.is_user_authorized():
-        await client.disconnect()
-        raise RuntimeError("Telegram session expired. Run: uv run applykaro telegram-login")
+def _message_text(m) -> str:
+    text = m.message or ""
+    # pull hidden hyperlinks (MessageEntityTextUrl) into the text so apply links are not lost;
+    # plain MessageEntityUrl links are already part of the text.
+    urls = []
+    for ent in m.entities or []:
+        url = getattr(ent, "url", None)
+        if url and url not in text and url not in urls:
+            urls.append(url)
+    # inline keyboard buttons ("Apply now") carry links too
+    for row in getattr(getattr(m, "reply_markup", None), "rows", None) or []:
+        for b in getattr(row, "buttons", None) or []:
+            # older layers: KeyboardButtonUrl.url; newer layers: KeyboardButton(type=InlineButtonTypeUrl(url))
+            url = getattr(b, "url", None) or getattr(getattr(b, "type", None), "url", None)
+            if isinstance(url, str) and url and url not in text and url not in urls:
+                urls.append(url)
+    if urls:
+        text += "\n\nLinks: " + " ".join(urls)
+    return text
+
+
+async def _fetch_chat(client, c: dict, since: datetime, log) -> list[dict]:
+    try:
+        entity = await _flood_safe(lambda: client.get_entity(c["id"]), f"get_entity {c.get('title')}", log)
+    except ValueError:
+        # "Could not find the input entity": the session cache lost it; listing dialogs refills the cache once
+        if not getattr(client, "_applykaro_dialogs_loaded", False):
+            client._applykaro_dialogs_loaded = True
+            await _flood_safe(lambda: client.get_dialogs(limit=None), "dialog list", log)
+        entity = await client.get_entity(c["id"])
     items = []
-    for c in chats:
-        try:
-            entity = await client.get_entity(c["id"])
-        except Exception as e:  # left the group, etc.
-            print(f"[telegram] skip {c.get('title')}: {e}")
-            continue
-        async for m in client.iter_messages(entity, limit=500):
-            if m.date < since:
+
+    async def scan():
+        items.clear()
+        # iter_messages yields newest first, so we can stop at the first message older than the cut-off
+        async for m in client.iter_messages(entity, limit=MAX_PER_CHAT):
+            if m.date is None or m.date < since:
                 break
-            text = m.message or ""
+            text = _message_text(m)
             if not text.strip():
                 continue
-            # pull hidden hyperlinks (text_url entities) into the text so links are not lost
-            urls = []
-            for ent in m.entities or []:
-                url = getattr(ent, "url", None)
-                if url:
-                    urls.append(url)
-            if urls:
-                text += "\n\nLinks: " + " ".join(urls)
             items.append({
                 "source": "telegram",
                 "source_ref": f"tg:{c['id']}:{m.id}",
                 "channel": c.get("title", ""),
                 "posted_at": m.date.isoformat(),
-                "url": _msg_link(entity, m.id),
+                "url": msg_link(entity, m.id),
                 "text": text,
             })
-    await client.disconnect()
+
+    await _flood_safe(scan, f"messages of {c.get('title')}", log)
     return items
 
 
-def fetch(settings: dict) -> list[dict]:
+async def _fetch(chats: list[dict], since: datetime, log=print) -> list[dict]:
+    from telethon.errors import FloodWaitError
+
+    client = _client()
+    await client.connect()
+    items: list[dict] = []
+    try:
+        if not await client.is_user_authorized():
+            raise RuntimeError("Telegram session expired. Run: uv run applykaro telegram-login")
+        failed = 0
+        for c in chats:
+            try:
+                got = await _fetch_chat(client, c, since, log)
+                items += got
+            except FloodWaitError as e:
+                failed += 1
+                log(f"[telegram] skip {c.get('title')}: rate limited for {e.seconds}s")
+            except Exception as e:  # noqa: BLE001  left the group, chat deleted, banned...
+                failed += 1
+                log(f"[telegram] skip {c.get('title')}: {type(e).__name__}: {e}")
+        if failed and failed == len(chats):
+            raise RuntimeError(f"could not read any of the {failed} Telegram chats (see log above)")
+    finally:
+        await client.disconnect()
+    return items
+
+
+def fetch(settings: dict, log=print) -> list[dict]:
     chats = settings.get("telegram_chats") or []
     if not chats:
         return []
-    since = datetime.now(timezone.utc) - timedelta(hours=settings.get("telegram_lookback_hours", 36))
-    return asyncio.run(_fetch(chats, since))
+    since = datetime.now(timezone.utc) - timedelta(hours=float(settings.get("telegram_lookback_hours", 36)))
+    return asyncio.run(_fetch(chats, since, log))

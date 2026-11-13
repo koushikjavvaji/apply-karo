@@ -1,0 +1,4 @@
+AI Engineer (LLM/RAG) - early stage startup "Kroop AI"
+0-2 yrs | Remote (India) | 10-16 LPA
+Must have: Python, LangChain/LlamaIndex, vector DBs, shipped at least 1 LLM product
+Email your GitHub + resume to founders(at)kroop(dot)ai with subject: "AI Engineer - <your name> - <github link>"

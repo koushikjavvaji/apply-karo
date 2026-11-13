@@ -1,0 +1,5 @@
+Composio is hiring a Founding Engineer (AI agents / tool calling) 🛠️
+1-4 yrs | Remote (India) or Bangalore | ₹25-45L + equity
+You'll build the integrations platform used by 100k+ developers. Python/TypeScript.
+Apply: https://jobs.ashbyhq.com/composio/7f3c2a10-ab12-4c3d-9e8f-001122334455
+Questions? ping me on X @karan_builds

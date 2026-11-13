@@ -1,13 +1,16 @@
 """Paths, environment and user settings for Apply Karo."""
 from __future__ import annotations
 
+import copy
 import json
 import os
+import re
+import tempfile
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-ROOT = Path(os.environ.get("APPLYKARO_HOME", Path(__file__).resolve().parents[2]))
+ROOT = Path(os.environ.get("APPLYKARO_HOME") or Path(__file__).resolve().parents[2]).expanduser().resolve()
 DATA = ROOT / "data"
 INBOX = ROOT / "inbox"  # drop WhatsApp exports / text files here
 WHATSAPP_DIR = INBOX / "whatsapp"
@@ -55,31 +58,89 @@ DEFAULT_SETTINGS: dict = {
 }
 
 
-def load_settings() -> dict:
-    s = dict(DEFAULT_SETTINGS)
-    if SETTINGS_FILE.exists():
+_INT_KEYS = {"max_experience_years": (0, 50), "daily_top_n": (1, 200), "followup_after_days": (1, 60),
+             "max_followups": (0, 5), "telegram_lookback_hours": (1, 24 * 30)}
+_LIST_KEYS = ("target_roles", "preferred_locations", "gmail_alert_senders")
+
+
+def _coerce(s: dict) -> dict:
+    """Settings come from a hand-edited JSON file and a web form: fix types so callers can trust them."""
+    for k, (lo, hi) in _INT_KEYS.items():
+        v = s.get(k)
         try:
-            s.update(json.loads(SETTINGS_FILE.read_text()))
-        except json.JSONDecodeError:
-            pass
+            num = float(v)
+            if num != num:  # NaN
+                raise ValueError
+        except (TypeError, ValueError):
+            s[k] = DEFAULT_SETTINGS[k]
+            continue
+        num = min(max(num, lo), hi)
+        s[k] = num if k == "max_experience_years" and num != int(num) else int(num)
+    for k in _LIST_KEYS:
+        v = s.get(k)
+        if isinstance(v, str):
+            v = [x for x in re.split(r"[,\n]", v)]
+        if not isinstance(v, list):
+            v = copy.deepcopy(DEFAULT_SETTINGS[k])
+        s[k] = [str(x).strip() for x in v if str(x).strip()]
+    if not isinstance(s.get("telegram_chats"), list):
+        s["telegram_chats"] = []
+    for k in ("llm_backend", "model_fast", "model_smart", "resume_file"):
+        if not isinstance(s.get(k), str) or not s[k].strip():
+            s[k] = DEFAULT_SETTINGS[k]
     return s
 
 
+def load_settings() -> dict:
+    s = copy.deepcopy(DEFAULT_SETTINGS)  # deep: callers mutating a list must not change the defaults
+    if SETTINGS_FILE.exists():
+        try:
+            saved = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            if isinstance(saved, dict):
+                s.update(saved)
+        except (json.JSONDecodeError, UnicodeDecodeError, OSError):
+            pass
+    return _coerce(s)
+
+
+def _atomic_write(path: Path, text: str, mode: int | None = None) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        if mode is not None:
+            os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def save_settings(s: dict) -> None:
-    SETTINGS_FILE.write_text(json.dumps(s, indent=2, ensure_ascii=False))
+    # atomic: a crash mid-write must not leave half a JSON file (which would silently reset everything)
+    _atomic_write(SETTINGS_FILE, json.dumps(_coerce(copy.deepcopy(s)), indent=2, ensure_ascii=False))
 
 
 def set_env_var(name: str, value: str) -> None:
-    """Upsert KEY=value into .env (kept local, gitignored)."""
+    """Upsert KEY=value into .env (kept local, gitignored, owner-only permissions)."""
+    value = value.replace("\r", "").replace("\n", "")
     lines = ENV_FILE.read_text().splitlines() if ENV_FILE.exists() else []
     out, found = [], False
     for line in lines:
-        if line.split("=", 1)[0].strip() == name:
-            out.append(f"{name}={value}")
+        key = line.split("=", 1)[0].strip()
+        if key.startswith("export "):
+            key = key[len("export "):].strip()
+        if key == name:
+            if not found:
+                out.append(f"{name}={value}")
             found = True
         else:
             out.append(line)
     if not found:
         out.append(f"{name}={value}")
-    ENV_FILE.write_text("\n".join(out) + "\n")
+    _atomic_write(ENV_FILE, "\n".join(out) + "\n", mode=0o600)
     os.environ[name] = value

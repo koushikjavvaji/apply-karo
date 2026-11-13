@@ -1,0 +1,4 @@
+Hiring Python Backend Developers @ Plivo
+Exp: 1-4 yrs | Bangalore (Hybrid)
+Python, Django/FastAPI, PostgreSQL, Redis
+Interested folks send resume to careers [at] plivo [dot] com

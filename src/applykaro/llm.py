@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import json
 import os
+import random
+import re
 import shutil
 import subprocess
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -25,6 +28,48 @@ FAKE = None
 
 class LLMError(RuntimeError):
     pass
+
+
+class LLMFatal(LLMError):
+    """Retrying will not help (not logged in, usage limit reached, CLI missing)."""
+
+
+class LLMRateLimited(LLMError):
+    """429/529/overloaded: retry after a longer pause."""
+
+
+# Cap concurrent model calls across all threads (each CLI call is a separate node process; the subscription
+# has concurrency limits). Nested map_parallel calls share this cap.
+MAX_CONCURRENT = int(os.environ.get("APPLYKARO_LLM_CONCURRENCY", "4"))
+_slots = threading.BoundedSemaphore(MAX_CONCURRENT)
+
+_FATAL = re.compile(r"(?i)(usage limit|limit reached|resets? at|/login|not logged in|invalid api key|authentication|"
+                    r"unauthori[sz]ed|credit balance|billing|permission denied|organization has been disabled)")
+_RATE = re.compile(r"(?i)(rate.?limit|\b429\b|\b529\b|overloaded|too many requests|capacity)")
+
+
+def _classify(msg: str) -> LLMError:
+    if _FATAL.search(msg):
+        return LLMFatal(msg)
+    if _RATE.search(msg):
+        return LLMRateLimited(msg)
+    return LLMError(msg)
+
+
+def _parse_json_text(txt: str) -> dict:
+    """Model text -> dict; tolerates ```json fences and prose around a single JSON object."""
+    t = (txt or "").strip()
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t)
+    try:
+        out = json.loads(t)
+    except json.JSONDecodeError:
+        a, b = t.find("{"), t.rfind("}")
+        if a < 0 or b <= a:
+            raise
+        out = json.loads(t[a:b + 1])
+    if not isinstance(out, dict):
+        raise json.JSONDecodeError("not an object", t, 0)
+    return out
 
 
 def backend() -> str:
@@ -53,20 +98,27 @@ def _ask_cli(system: str, prompt: str, schema: dict, model: str, timeout: int) -
     ]
     env = dict(os.environ)
     env.pop("ANTHROPIC_API_KEY", None)  # make sure the CLI uses the subscription login
-    proc = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout,
-                          cwd=str(config.DATA), env=env)
+    try:
+        proc = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout,
+                              cwd=str(config.DATA), env=env)
+    except subprocess.TimeoutExpired as e:
+        raise LLMError(f"claude CLI timed out after {timeout}s") from e
+    except OSError as e:
+        raise LLMFatal(f"could not start claude CLI: {e}") from e
     if proc.returncode != 0 and not proc.stdout.strip():
-        raise LLMError(f"claude CLI failed ({proc.returncode}): {proc.stderr[-500:]}")
+        raise _classify(f"claude CLI failed ({proc.returncode}): {proc.stderr[-500:]}")
     try:
         out = json.loads(proc.stdout)
     except json.JSONDecodeError as e:
-        raise LLMError(f"claude CLI returned non-JSON: {proc.stdout[:300]}") from e
+        raise _classify(f"claude CLI returned non-JSON: {proc.stdout[:300]} {proc.stderr[-200:]}") from e
+    if not isinstance(out, dict):
+        raise LLMError(f"claude CLI returned unexpected output: {str(out)[:300]}")
     if out.get("is_error"):
-        raise LLMError(f"claude CLI error: {str(out.get('result'))[:300]}")
+        raise _classify(f"claude CLI error ({out.get('subtype', '')}): {str(out.get('result'))[:300]}")
     if isinstance(out.get("structured_output"), dict):
         return out["structured_output"]
     try:
-        return json.loads(out.get("result") or "")
+        return _parse_json_text(out.get("result") or "")
     except json.JSONDecodeError as e:
         raise LLMError(f"No structured output: {str(out)[:300]}") from e
 
@@ -74,8 +126,23 @@ def _ask_cli(system: str, prompt: str, schema: dict, model: str, timeout: int) -
 def _ask_api(system: str, prompt: str, schema: dict, model: str, timeout: int) -> dict:
     import anthropic
 
-    client = anthropic.Anthropic(api_key=config.env("ANTHROPIC_API_KEY"), timeout=timeout)
-    resp = client.messages.create(
+    client = anthropic.Anthropic(api_key=config.env("ANTHROPIC_API_KEY"), timeout=timeout, max_retries=0)
+    try:
+        resp = _api_create(client, system, prompt, schema, model)
+    except anthropic.AuthenticationError as e:
+        raise LLMFatal(f"API auth failed: {e}") from e
+    except (anthropic.RateLimitError, anthropic.InternalServerError) as e:
+        raise LLMRateLimited(str(e)[:300]) from e
+    except anthropic.APIError as e:
+        raise _classify(str(e)[:300]) from e
+    for block in resp.content:
+        if block.type == "tool_use":
+            return block.input
+    raise LLMError("API returned no tool_use block")
+
+
+def _api_create(client, system: str, prompt: str, schema: dict, model: str):
+    return client.messages.create(
         model=API_MODELS.get(model, model),
         max_tokens=16000,
         system=system,
@@ -83,10 +150,10 @@ def _ask_api(system: str, prompt: str, schema: dict, model: str, timeout: int) -
         tools=[{"name": "respond", "description": "Return the answer.", "input_schema": schema}],
         tool_choice={"type": "tool", "name": "respond"},
     )
-    for block in resp.content:
-        if block.type == "tool_use":
-            return block.input
-    raise LLMError("API returned no tool_use block")
+
+
+def _missing_required(out: dict, schema: dict) -> list[str]:
+    return [k for k in schema.get("required", []) if k not in out]
 
 
 def ask_json(system: str, prompt: str, schema: dict, model: str = "haiku",
@@ -97,15 +164,32 @@ def ask_json(system: str, prompt: str, schema: dict, model: str = "haiku",
     last: Exception | None = None
     for attempt in range(retries + 1):
         try:
-            return fn(system, prompt, schema, model, timeout)
-        except (LLMError, subprocess.TimeoutExpired, Exception) as e:  # noqa: BLE001
+            with _slots:
+                out = fn(system, prompt, schema, model, timeout)
+            miss = _missing_required(out, schema)
+            if miss:
+                raise LLMError(f"response missing required keys {miss}")
+            return out
+        except LLMFatal:
+            raise  # retrying cannot fix login/usage-limit problems; surface it now
+        except Exception as e:  # noqa: BLE001
             last = e
-            time.sleep(2 * (attempt + 1))
+            if attempt == retries:
+                break
+            if isinstance(e, LLMRateLimited):
+                time.sleep(20 * (attempt + 1) + random.uniform(0, 10))
+            else:
+                time.sleep(2 * (attempt + 1) + random.uniform(0, 1))
     raise LLMError(f"LLM failed after {retries + 1} attempts: {last}")
 
 
 def map_parallel(fn, items: list, workers: int = 4) -> list:
-    """Run fn over items concurrently; keeps order; exceptions are returned, not raised."""
+    """Run fn over items concurrently; keeps order; exceptions are returned, not raised.
+
+    Model calls inside fn are additionally capped by MAX_CONCURRENT, so nesting cannot overload the account."""
+    if not items:
+        return []
+    workers = max(1, min(workers, len(items)))
     def safe(x):
         try:
             return fn(x)

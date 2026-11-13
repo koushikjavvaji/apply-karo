@@ -19,16 +19,24 @@ EMAIL_SCHEMA = {
 
 SYSTEM = """You write cold job-application emails for a software engineer in India that get replies from busy recruiters and founders.
 Hard rules:
-- 90-140 words in the body. Plain text. No markdown, no bullet symbols other than '- ', no emojis.
-- Line 1: greeting ("Hi <Name>," if a name is known from the post, else "Hi <Company> team,").
-- Sentence 1: the exact role + one hook connecting the candidate to THIS company's work.
-- Then 2-3 lines of proof: pick the candidate's proof points that best match the job (numbers kept exactly as given). Never invent experience, numbers, or skills.
+- Body: 90-130 words BEFORE the signature block. Plain text. No markdown, no bullet symbols other than '- ', no emojis.
+- Line 1: greeting ("Hi <Name>," if a person's name is known from the post, else "Hi <Company> team,").
+- Sentence 1: the exact role + one concrete hook linking the candidate's real work to what THIS post says the team does.
+  Use only company facts stated in the post (or truly common knowledge); no flattery, no generic lines like "I care about quality".
+- Then 2-3 proof points that best match THIS job (payments/scale for fintech backend, the RAG/LLM work for AI roles),
+  numbers copied exactly from the profile. Never invent experience, numbers, employers, skills or links.
+- Do not volunteer missing skills or weaknesses; at most one short clause if the post makes that skill a hard requirement.
 - Mention notice period/availability ONLY if given in the candidate notes.
-- End with a low-friction ask ("Happy to do a quick call or take an assignment this week.") then sign-off with name, phone, LinkedIn/GitHub if available.
-- Say the resume is attached.
-- If the post gives a required subject format or special instruction, follow it EXACTLY.
-- Subject: specific, < 70 chars, e.g. "SDE-1 Backend | 1.5 yrs payouts @ Pine Labs | Name".
-- BANNED phrases: "I hope this email finds you well", "I am writing to express", "passionate", "esteemed organization", "kindly", "dear sir/madam", "I came across"."""
+- Say the resume is attached. End with a low-friction ask ("Happy to do a quick call or take an assignment this week."),
+  then "Thanks," and the signature block exactly as given.
+- Follow every instruction in the post literally (include GitHub, "3 lines on the hardest thing you built", "one thing you're proud of",
+  no cover letter, mention a code) - these posts filter on it.
+- Subject (< 80 chars): if the post gives a full template ("AI Engineer - <your name> - <github link>"), fill it exactly with the
+  candidate's details and nothing else. If it only asks to mention a code/keyword ("mention Backend-JP in subject"), start the subject
+  with that code, then " | " and a specific line. Otherwise e.g. "SDE-1 Backend | 1.5 yrs payouts @ Pine Labs | Name".
+  Never leave <placeholders> unfilled.
+- BANNED phrases: "I hope this email finds you well", "I am writing to express", "passionate", "esteemed organization", "kindly",
+  "dear sir/madam", "I came across", "I'm excited to apply", "perfect fit", "thrilled"."""
 
 FOLLOWUP_SCHEMA = {
     "type": "object",
@@ -55,6 +63,17 @@ def _clean_body(body: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", body).strip()
 
 
+def _fix_subject(subject: str, summary: str) -> str:
+    """Guarantee a literal subject code the post asked for ("mention Backend-JP in subject") is in the subject."""
+    m = re.search(r"Subject format: ([^|\n]+)", summary)
+    hint = m.group(1).strip().strip('"\'') if m else ""
+    if not hint or len(hint) > 40 or re.search(r"(?i)[<\[{]|name|role|position|exp|years|your", hint):
+        return subject  # a template, not a literal code: the model fills it
+    if hint.lower() not in subject.lower():
+        subject = f"{hint} | {subject}"
+    return subject
+
+
 def draft_for_job(job_id: int, model: str | None = None) -> dict:
     settings = config.load_settings()
     prof = profile_mod.load_profile()
@@ -78,14 +97,15 @@ def draft_for_job(job_id: int, model: str | None = None) -> dict:
     if to not in j["apply_emails"]:
         to = j["apply_emails"][0] if j["apply_emails"] else ""
     body = _clean_body(out["body"])
+    subject = _fix_subject(out["subject"].strip(), j.get("summary") or "")
     with db.tx() as c:
         c.execute("UPDATE emails SET status='discarded' WHERE job_id=? AND status='draft' AND kind='application'", (job_id,))
         cur = c.execute(
             "INSERT INTO emails(job_id, kind, to_addr, subject, body, angle, status) VALUES(?,?,?,?,?,?, 'draft')",
-            (job_id, "application", to, out["subject"].strip(), body, out.get("angle", "other")))
+            (job_id, "application", to, subject, body, out.get("angle", "other")))
         c.execute("UPDATE jobs SET status='drafted', updated_at=datetime('now') WHERE id=? AND status IN ('new','shortlisted')", (job_id,))
         eid = cur.lastrowid
-    return {"email_id": eid, "to": to, "subject": out["subject"], "body": body}
+    return {"email_id": eid, "to": to, "subject": subject, "body": body}
 
 
 def shortlist_and_draft(log=print, draft: bool = True) -> dict:
@@ -127,8 +147,14 @@ def draft_followups(log=print) -> dict:
               AND NOT EXISTS (SELECT 1 FROM emails f WHERE f.job_id=e.job_id AND f.kind='followup' AND f.status='sent'
                               AND f.sent_at > datetime('now', '-{days} days'))
         """, (maxf,)).fetchall()
-    made = 0
+    # one follow-up per JOB (a job applied to at two addresses must not get two): keep the latest sent email
+    latest: dict[int, object] = {}
     for e in due:
+        prev = latest.get(e["job_id"])
+        if prev is None or (e["sent_at"] or "", e["id"]) > (prev["sent_at"] or "", prev["id"]):
+            latest[e["job_id"]] = e
+    made = 0
+    for e in latest.values():
         try:
             out = llm.ask_json(
                 FOLLOWUP_SYSTEM,
@@ -139,6 +165,10 @@ def draft_followups(log=print) -> dict:
             continue
         subj = e["subject"] if e["subject"].lower().startswith("re:") else f"Re: {e['subject']}"
         with db.tx() as c:
+            n_prior = c.execute("SELECT COUNT(*) n FROM emails WHERE job_id=? AND kind='followup' AND status IN ('draft','sent')",
+                                (e["job_id"],)).fetchone()["n"]
+            if n_prior >= maxf:  # re-check: a concurrent run may have drafted one meanwhile
+                continue
             c.execute("INSERT INTO emails(job_id, kind, to_addr, subject, body, angle, status, message_id) VALUES(?,?,?,?,?,?,'draft',?)",
                       (e["job_id"], "followup", e["to_addr"], subj, _clean_body(out["body"]), e["angle"], e["message_id"]))
         made += 1

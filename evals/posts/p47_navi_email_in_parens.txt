@@ -1,0 +1,2 @@
+Hey folks! My team at Navi is hiring SDE-1 Backend (0-2 yrs) in Bangalore. You'll work on our UPI and lending systems (Java, Spring Boot, AWS). Interested? Drop your resume (email: talent@navi.com). Please put "SDE1-Backend" in the subject line.
+#hiring #navi #sde1

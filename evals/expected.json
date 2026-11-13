@@ -1,0 +1,1765 @@
+{
+ "_doc": "Ground truth for evals/run_eval.py. kind: job | not_job | spam (or a list of acceptable kinds). exp_min/exp_max: number, null, '*' (any), or a list of acceptable values. links: substrings that must appear in one of the job's apply_links. emails: the full set of apply emails expected for that job. forbid_emails: emails that must NOT be extracted. fit: high (>=65) | mid (40-64) | low (<40), or a list of acceptable bands. subject_hint: substring the extracted email_subject_hint must contain. dup_of: this post is a repost of another post and must not create a new job.",
+ "profile": "Fictional candidate in evals/profile.json: backend engineer, 1.5 yrs at Pine Labs (payouts), Java/Spring/Kafka/Python/FastAPI/LLM, Bangalore, 2024 grad.",
+ "posts": {
+  "p01": {
+   "file": "p01_razorpay_tg_hidden_link.txt",
+   "source": "telegram",
+   "channel": "Tech Jobs Daily",
+   "kind": "job",
+   "tags": [
+    "hidden_link"
+   ],
+   "jobs": [
+    {
+     "company": "Razorpay",
+     "role": "SDE-1 Backend",
+     "exp_min": 0,
+     "exp_max": 2,
+     "emails": [],
+     "links": [
+      "razorpay.com/jobs/jobs-all/?gh_jid=5678123"
+     ],
+     "fit": "high"
+    }
+   ]
+  },
+  "p02": {
+   "file": "p02_juspay_wa_forward.txt",
+   "source": "whatsapp",
+   "channel": "Bangalore Tech Jobs",
+   "kind": "job",
+   "tags": [
+    "emoji_forward",
+    "subject_hint"
+   ],
+   "jobs": [
+    {
+     "company": "Juspay",
+     "role": "Backend Developer",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "careers.juspay@juspay.in"
+     ],
+     "links": [],
+     "fit": "high",
+     "subject_hint": "Backend-JP"
+    }
+   ]
+  },
+  "p03": {
+   "file": "p03_decentro_linkedin_recruiter.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "linkedin_post",
+    "subject_hint"
+   ],
+   "jobs": [
+    {
+     "company": "Decentro",
+     "role": "Backend Engineer (SDE-2)",
+     "exp_min": 2,
+     "exp_max": 5,
+     "emails": [
+      "priya.sharma@decentro.tech"
+     ],
+     "links": [],
+     "fit": [
+      "high",
+      "mid"
+     ],
+     "subject_hint": "SDE2 - Payments"
+    }
+   ]
+  },
+  "p04": {
+   "file": "p04_linkedin_alert_backend.txt",
+   "source": "gmail",
+   "subject": "backend developer in Bengaluru: Groww - Software Engineer, Backend and more",
+   "channel": "LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>",
+   "kind": "job",
+   "tags": [
+    "job_alert_email",
+    "tracking_url"
+   ],
+   "jobs": [
+    {
+     "company": "Groww",
+     "role": "Software Engineer, Backend",
+     "exp_min": null,
+     "exp_max": null,
+     "emails": [],
+     "links": [
+      "jobs/view/4051234567"
+     ],
+     "fit": [
+      "high",
+      "mid"
+     ]
+    },
+    {
+     "company": "PhonePe",
+     "role": "SDE II - Payments",
+     "exp_min": [
+      null,
+      2,
+      3
+     ],
+     "exp_max": "*",
+     "emails": [],
+     "links": [
+      "jobs/view/4049876543"
+     ],
+     "fit": [
+      "high",
+      "mid"
+     ]
+    },
+    {
+     "company": "Fractal",
+     "role": "Python Developer - GenAI",
+     "exp_min": null,
+     "exp_max": null,
+     "emails": [],
+     "links": [
+      "jobs/view/4050011122"
+     ],
+     "fit": [
+      "high",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p05": {
+   "file": "p05_digest_offcampus_tg.txt",
+   "source": "telegram",
+   "channel": "Off Campus Jobs 4U",
+   "kind": "job",
+   "tags": [
+    "digest",
+    "shortener"
+   ],
+   "jobs": [
+    {
+     "company": "Zepto",
+     "role": "SDE-1",
+     "exp_min": 0,
+     "exp_max": 1,
+     "emails": [],
+     "links": [
+      "bit.ly/zepto-sde1-nov"
+     ],
+     "fit": [
+      "high",
+      "mid"
+     ]
+    },
+    {
+     "company": "Swiggy",
+     "role": "Associate Software Engineer",
+     "exp_min": 0,
+     "exp_max": [
+      0,
+      1,
+      2,
+      null
+     ],
+     "emails": [],
+     "links": [
+      "careers.swiggy.com/#/careers?src=careers&id=8812"
+     ],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    },
+    {
+     "company": "Atlassian",
+     "role": "Graduate Software Engineer",
+     "exp_min": 0,
+     "exp_max": [
+      0,
+      1,
+      null
+     ],
+     "emails": [],
+     "links": [
+      "lnkd.in/gK7dP2xQ"
+     ],
+     "fit": [
+      "low",
+      "mid"
+     ]
+    },
+    {
+     "company": "Accenture",
+     "role": "Associate Software Engineer",
+     "exp_min": 0,
+     "exp_max": [
+      0,
+      1,
+      null
+     ],
+     "emails": [],
+     "links": [
+      "accenture.com/in-en/careers/jobdetails?id=ATCI-4455667-S1"
+     ],
+     "fit": "low"
+    },
+    {
+     "company": "Deloitte",
+     "role": "Analyst - Tech Consulting",
+     "exp_min": 0,
+     "exp_max": 2,
+     "emails": [],
+     "links": [
+      "bit.ly/3DelAnTC"
+     ],
+     "fit": [
+      "low",
+      "mid"
+     ]
+    },
+    {
+     "company": "Groww",
+     "role": "Backend Engineer",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [],
+     "links": [
+      "groww.in/careers/backend-engineer-6712"
+     ],
+     "fit": "high"
+    }
+   ]
+  },
+  "p06": {
+   "file": "p06_tcs_nqt_2026.txt",
+   "source": "whatsapp",
+   "channel": "Freshers Jobs",
+   "kind": "job",
+   "tags": [
+    "offcampus_batch"
+   ],
+   "jobs": [
+    {
+     "company": "TCS",
+     "role": "Ninja / Digital / Prime",
+     "exp_min": 0,
+     "exp_max": [
+      0,
+      1,
+      null
+     ],
+     "emails": [],
+     "links": [
+      "tcs.com/careers/india/tcs-fresher-hiring-nqt-2026"
+     ],
+     "fit": "low"
+    }
+   ]
+  },
+  "p07": {
+   "file": "p07_walkin_bpo.txt",
+   "source": "whatsapp",
+   "channel": "Hyderabad Jobs",
+   "kind": "job",
+   "tags": [
+    "walkin",
+    "non_tech"
+   ],
+   "jobs": [
+    {
+     "company": "Infosys BPM",
+     "role": "Process Executive (Voice)",
+     "exp_min": 0,
+     "exp_max": [
+      0,
+      1,
+      null
+     ],
+     "emails": [],
+     "links": [],
+     "fit": "low"
+    }
+   ]
+  },
+  "p08": {
+   "file": "p08_sarvam_intern.txt",
+   "source": "telegram",
+   "channel": "AI Jobs India",
+   "kind": "job",
+   "tags": [
+    "internship",
+    "gform"
+   ],
+   "jobs": [
+    {
+     "company": "Sarvam AI",
+     "role": "AI Research Intern",
+     "exp_min": [
+      0,
+      null
+     ],
+     "exp_max": [
+      0,
+      1,
+      null
+     ],
+     "emails": [],
+     "links": [
+      "forms.gle/Xy7pQ2mN8bR4kT9a6"
+     ],
+     "fit": "low"
+    }
+   ]
+  },
+  "p09": {
+   "file": "p09_cred_senior.txt",
+   "source": "telegram",
+   "channel": "Tech Jobs Daily",
+   "kind": "job",
+   "tags": [
+    "senior"
+   ],
+   "jobs": [
+    {
+     "company": "CRED",
+     "role": "Senior Backend Engineer",
+     "exp_min": 5,
+     "exp_max": 8,
+     "emails": [
+      "tech-hiring@cred.club"
+     ],
+     "links": [],
+     "fit": "low"
+    }
+   ]
+  },
+  "p10": {
+   "file": "p10_flipkart_staff.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "senior"
+   ],
+   "jobs": [
+    {
+     "company": "Flipkart",
+     "role": "Staff Software Engineer",
+     "exp_min": 8,
+     "exp_max": null,
+     "emails": [],
+     "links": [
+      "flipkartcareers.com/#!/joblist?jobId=JR-77231"
+     ],
+     "fit": "low"
+    }
+   ]
+  },
+  "p11": {
+   "file": "p11_byjus_sales.txt",
+   "source": "whatsapp",
+   "channel": "Bangalore Jobs",
+   "kind": "job",
+   "tags": [
+    "non_tech"
+   ],
+   "jobs": [
+    {
+     "company": "BYJU'S",
+     "role": "Business Development Executive",
+     "exp_min": 0,
+     "exp_max": 2,
+     "emails": [
+      "hr.bde@byjus.com"
+     ],
+     "links": [],
+     "fit": "low"
+    }
+   ]
+  },
+  "p12": {
+   "file": "p12_hr_recruiter.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "non_tech"
+   ],
+   "jobs": [
+    {
+     "company": "TalentCorner",
+     "role": "HR Recruiter",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "jobs@talentcorner.in"
+     ],
+     "links": [],
+     "fit": "low"
+    }
+   ]
+  },
+  "p13": {
+   "file": "p13_scam_registration_fee.txt",
+   "source": "whatsapp",
+   "channel": "Jobs Forward",
+   "kind": "spam",
+   "tags": [
+    "scam"
+   ],
+   "jobs": []
+  },
+  "p14": {
+   "file": "p14_scam_paid_referral.txt",
+   "source": "telegram",
+   "channel": "Referral Hub",
+   "kind": "spam",
+   "tags": [
+    "scam"
+   ],
+   "jobs": []
+  },
+  "p15": {
+   "file": "p15_course_ad_jobguarantee.txt",
+   "source": "telegram",
+   "channel": "Tech Jobs Daily",
+   "kind": [
+    "spam",
+    "not_job"
+   ],
+   "tags": [
+    "course_ad"
+   ],
+   "jobs": []
+  },
+  "p16": {
+   "file": "p16_bootcamp_ad.txt",
+   "source": "telegram",
+   "channel": "Off Campus Jobs 4U",
+   "kind": [
+    "spam",
+    "not_job"
+   ],
+   "tags": [
+    "course_ad"
+   ],
+   "jobs": []
+  },
+  "p17": {
+   "file": "p17_referral_request.txt",
+   "source": "whatsapp",
+   "channel": "Bangalore Tech Jobs",
+   "kind": "not_job",
+   "tags": [
+    "referral_request"
+   ],
+   "jobs": []
+  },
+  "p18": {
+   "file": "p18_postman_referral_offer.txt",
+   "source": "telegram",
+   "channel": "Referral Hub",
+   "kind": "job",
+   "tags": [
+    "gform",
+    "multi_role"
+   ],
+   "jobs": [
+    {
+     "company": "Postman",
+     "role": "Software Engineer - Backend",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [],
+     "links": [
+      "forms.gle/PstmnRef2026abc"
+     ],
+     "fit": "high"
+    },
+    {
+     "company": "Postman",
+     "role": "SDET",
+     "exp_min": 2,
+     "exp_max": 4,
+     "emails": [],
+     "links": [
+      "forms.gle/PstmnRef2026abc"
+     ],
+     "fit": [
+      "low",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p19": {
+   "file": "p19_plivo_obfuscated_at_dot.txt",
+   "source": "whatsapp",
+   "channel": "Python Jobs",
+   "kind": "job",
+   "tags": [
+    "obfuscated_email"
+   ],
+   "jobs": [
+    {
+     "company": "Plivo",
+     "role": "Python Backend Developer",
+     "exp_min": 1,
+     "exp_max": 4,
+     "emails": [
+      "careers@plivo.com"
+     ],
+     "links": [],
+     "fit": "high"
+    }
+   ]
+  },
+  "p20": {
+   "file": "p20_kroop_founders_github.txt",
+   "source": "telegram",
+   "channel": "AI Jobs India",
+   "kind": "job",
+   "tags": [
+    "obfuscated_email",
+    "subject_hint",
+    "founder"
+   ],
+   "jobs": [
+    {
+     "company": "Kroop AI",
+     "role": "AI Engineer (LLM/RAG)",
+     "exp_min": 0,
+     "exp_max": 2,
+     "emails": [
+      "founders@kroop.ai"
+     ],
+     "links": [],
+     "fit": "high",
+     "subject_hint": "AI Engineer"
+    }
+   ]
+  },
+  "p21": {
+   "file": "p21_paytm_two_emails.txt",
+   "source": "whatsapp",
+   "channel": "Java Jobs",
+   "kind": "job",
+   "tags": [
+    "multi_email"
+   ],
+   "jobs": [
+    {
+     "company": "Paytm",
+     "role": "Java Developer",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "hiring@paytm.com",
+      "rahul.recruiter.jobs@gmail.com"
+     ],
+     "links": [],
+     "fit": [
+      "high",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p22": {
+   "file": "p22_datanest_gform_two_roles.txt",
+   "source": "telegram",
+   "channel": "Startup Jobs",
+   "kind": "job",
+   "tags": [
+    "gform",
+    "multi_role"
+   ],
+   "jobs": [
+    {
+     "company": "DataNest",
+     "role": "Backend Engineer (Node.js/Postgres)",
+     "exp_min": 1,
+     "exp_max": 2,
+     "emails": [],
+     "links": [
+      "docs.google.com/forms/d/e/1FAIpQLSc_DnBackendFrontend2026/viewform"
+     ],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    },
+    {
+     "company": "DataNest",
+     "role": "Frontend Engineer (React)",
+     "exp_min": 0,
+     "exp_max": 1,
+     "emails": [],
+     "links": [
+      "docs.google.com/forms/d/e/1FAIpQLSc_DnBackendFrontend2026/viewform"
+     ],
+     "fit": [
+      "low",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p23": {
+   "file": "p23_microsoft_lnkd.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "shortener"
+   ],
+   "jobs": [
+    {
+     "company": "Microsoft",
+     "role": "Software Engineer II",
+     "exp_min": 2,
+     "exp_max": null,
+     "emails": [],
+     "links": [
+      "lnkd.in/dVq8xYzP"
+     ],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    }
+   ]
+  },
+  "p24": {
+   "file": "p24_kissht_hinglish.txt",
+   "source": "whatsapp",
+   "channel": "Mumbai Tech Jobs",
+   "kind": "job",
+   "tags": [
+    "hinglish",
+    "subject_hint"
+   ],
+   "jobs": [
+    {
+     "company": "Kissht",
+     "role": "Backend Developer",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "tech.jobs@kissht.com"
+     ],
+     "links": [],
+     "fit": [
+      "high",
+      "mid"
+     ],
+     "subject_hint": "Backend - Kissht referral"
+    }
+   ]
+  },
+  "p25": {
+   "file": "p25_domain_only_lendingkart.txt",
+   "source": "whatsapp",
+   "channel": "Python Jobs",
+   "kind": "job",
+   "tags": [
+    "company_from_domain"
+   ],
+   "jobs": [
+    {
+     "company": "Lendingkart",
+     "role": "Python Developer",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "talent@lendingkart.com"
+     ],
+     "links": [],
+     "fit": "high"
+    }
+   ]
+  },
+  "p26": {
+   "file": "p26_domain_only_cashfree.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "company_from_domain",
+    "special_instruction"
+   ],
+   "jobs": [
+    {
+     "company": "Cashfree",
+     "role": "SDE-1 Backend",
+     "exp_min": 0,
+     "exp_max": 2,
+     "emails": [
+      "jobs@cashfree.com"
+     ],
+     "links": [],
+     "fit": "high"
+    }
+   ]
+  },
+  "p27": {
+   "file": "p27_amazon_three_roles_links.txt",
+   "source": "telegram",
+   "channel": "Tech Jobs Daily",
+   "kind": "job",
+   "tags": [
+    "hidden_link",
+    "multi_role"
+   ],
+   "jobs": [
+    {
+     "company": "Amazon",
+     "role": "SDE I - Amazon Pay",
+     "exp_min": 1,
+     "exp_max": null,
+     "emails": [],
+     "links": [
+      "amazon.jobs/en/jobs/2798801"
+     ],
+     "fit": "high"
+    },
+    {
+     "company": "Amazon",
+     "role": "Cloud Support Associate",
+     "exp_min": 0,
+     "exp_max": 1,
+     "emails": [],
+     "links": [
+      "amazon.jobs/en/jobs/2799012"
+     ],
+     "fit": [
+      "low",
+      "mid"
+     ]
+    },
+    {
+     "company": "Amazon",
+     "role": "Business Analyst",
+     "exp_min": 2,
+     "exp_max": null,
+     "emails": [],
+     "links": [
+      "amazon.jobs/en/jobs/2797345"
+     ],
+     "fit": "low"
+    }
+   ]
+  },
+  "p28": {
+   "file": "p28_ledgerloop_founder.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "founder",
+    "special_instruction",
+    "company_from_domain"
+   ],
+   "jobs": [
+    {
+     "company": "LedgerLoop",
+     "role": "Backend Engineer",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "arjun@ledgerloop.ai"
+     ],
+     "links": [],
+     "fit": "high"
+    }
+   ]
+  },
+  "p29": {
+   "file": "p29_wa_export_zeta.txt",
+   "source": "whatsapp_export",
+   "channel": "Bangalore Tech Jobs",
+   "kind": "job",
+   "tags": [
+    "wa_export",
+    "multi_message"
+   ],
+   "jobs": [
+    {
+     "company": "Zeta",
+     "role": "SDE 1 - Backend",
+     "exp_min": 0.6,
+     "exp_max": 2,
+     "emails": [
+      "zeta-hiring@zeta.tech"
+     ],
+     "links": [],
+     "fit": "high"
+    },
+    {
+     "company": "Zeta",
+     "role": "SDE 2",
+     "exp_min": 2,
+     "exp_max": 4,
+     "emails": [],
+     "links": [
+      "jobs.lever.co/zeta/1a2b3c4d-backend-sde2"
+     ],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    }
+   ]
+  },
+  "p30": {
+   "file": "p30_naukri_alert.txt",
+   "source": "gmail",
+   "subject": "3 new jobs matching your profile",
+   "channel": "Naukri <jobalerts@naukri.com>",
+   "kind": "job",
+   "tags": [
+    "job_alert_email",
+    "tracking_url"
+   ],
+   "jobs": [
+    {
+     "company": "Paytm",
+     "role": "Java Backend Developer",
+     "exp_min": 2,
+     "exp_max": 5,
+     "emails": [],
+     "links": [
+      "naukri.com/job-listings-java-backend-developer-paytm-noida-2-to-5-years-111124500123"
+     ],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    },
+    {
+     "company": "LTIMindtree",
+     "role": "Software Engineer - Python",
+     "exp_min": 1,
+     "exp_max": 4,
+     "emails": [],
+     "links": [
+      "naukri.com/job-listings-software-engineer-python-ltimindtree-bengaluru-1-to-4-years-111124500456"
+     ],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    },
+    {
+     "company": "Bajaj Finserv",
+     "role": "Telecaller",
+     "exp_min": 0,
+     "exp_max": 1,
+     "emails": [],
+     "links": [
+      "naukri.com/job-listings-telecaller-bajaj-finserv-pune-0-to-1-years-111124500789"
+     ],
+     "fit": "low"
+    }
+   ]
+  },
+  "p31": {
+   "file": "p31_linkedin_alert_ai.txt",
+   "source": "gmail",
+   "subject": "ai engineer: Sprinklr - AI Engineer and more",
+   "channel": "LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>",
+   "kind": "job",
+   "tags": [
+    "job_alert_email",
+    "tracking_url"
+   ],
+   "jobs": [
+    {
+     "company": "Sprinklr",
+     "role": "AI Engineer",
+     "exp_min": null,
+     "exp_max": null,
+     "emails": [],
+     "links": [
+      "jobs/view/4061112223"
+     ],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    },
+    {
+     "company": "Ola Krutrim",
+     "role": "Machine Learning Engineer - LLM",
+     "exp_min": null,
+     "exp_max": null,
+     "emails": [],
+     "links": [
+      "jobs/view/4062223334"
+     ],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    },
+    {
+     "company": "Infosys",
+     "role": "Senior AI Architect",
+     "exp_min": "*",
+     "exp_max": "*",
+     "emails": [],
+     "links": [
+      "jobs/view/4063334445"
+     ],
+     "fit": "low"
+    }
+   ]
+  },
+  "p32": {
+   "file": "p32_cutshort_jar_utm.txt",
+   "source": "telegram",
+   "channel": "Startup Jobs",
+   "kind": "job",
+   "tags": [
+    "tracking_url"
+   ],
+   "jobs": [
+    {
+     "company": "Jar",
+     "role": "Backend Engineer (Golang)",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [],
+     "links": [
+      "cutshort.io/job/Backend-Engineer-Golang-Bengaluru-Jar-aBc123XyZ"
+     ],
+     "fit": [
+      "high",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p33": {
+   "file": "p33_chargebee_devops.txt",
+   "source": "telegram",
+   "channel": "DevOps Jobs",
+   "kind": "job",
+   "tags": [],
+   "jobs": [
+    {
+     "company": "Chargebee",
+     "role": "DevOps / SRE Engineer",
+     "exp_min": 2,
+     "exp_max": 4,
+     "emails": [],
+     "links": [
+      "chargebee.com/careers/?gh_jid=4412233"
+     ],
+     "fit": [
+      "low",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p34": {
+   "file": "p34_meesho_android.txt",
+   "source": "whatsapp",
+   "channel": "Bangalore Tech Jobs",
+   "kind": "job",
+   "tags": [],
+   "jobs": [
+    {
+     "company": "Meesho",
+     "role": "Android Developer",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "android-hiring@meesho.com"
+     ],
+     "links": [],
+     "fit": [
+      "low",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p35": {
+   "file": "p35_swiggy_data_analyst.txt",
+   "source": "telegram",
+   "channel": "Tech Jobs Daily",
+   "kind": "job",
+   "tags": [],
+   "jobs": [
+    {
+     "company": "Swiggy",
+     "role": "Data Analyst",
+     "exp_min": 0,
+     "exp_max": 2,
+     "emails": [],
+     "links": [
+      "careers.swiggy.com/#/careers?id=9911"
+     ],
+     "fit": [
+      "low",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p36": {
+   "file": "p36_consultancy_c2h.txt",
+   "source": "whatsapp",
+   "channel": "Java Jobs",
+   "kind": "job",
+   "tags": [
+    "agency"
+   ],
+   "jobs": [
+    {
+     "company": [
+      "",
+      "Xpheno",
+      "MNC bank",
+      "leading MNC bank",
+      "a leading MNC bank",
+      "Client (MNC Bank)"
+     ],
+     "role": "Java Microservices Developer",
+     "exp_min": 3,
+     "exp_max": 6,
+     "emails": [
+      "sneha.k@xpheno.com"
+     ],
+     "links": [],
+     "fit": [
+      "low",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p37": {
+   "file": "p37_juspay_repost.txt",
+   "source": "telegram",
+   "channel": "Tech Jobs Daily",
+   "kind": "job",
+   "tags": [
+    "repost"
+   ],
+   "dup_of": "p02",
+   "jobs": [
+    {
+     "company": "Juspay",
+     "role": "Backend Developer",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "careers.juspay@juspay.in"
+     ],
+     "links": [],
+     "fit": "high",
+     "subject_hint": "Backend-JP"
+    }
+   ]
+  },
+  "p38": {
+   "file": "p38_chatter_oa_results.txt",
+   "source": "whatsapp",
+   "channel": "Freshers Jobs",
+   "kind": "not_job",
+   "tags": [
+    "chatter"
+   ],
+   "jobs": []
+  },
+  "p39": {
+   "file": "p39_group_promo.txt",
+   "source": "telegram",
+   "channel": "Tech Jobs Daily",
+   "kind": "not_job",
+   "tags": [
+    "promo"
+   ],
+   "jobs": []
+  },
+  "p40": {
+   "file": "p40_dm_me_no_company.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "not_job",
+   "tags": [
+    "no_company"
+   ],
+   "jobs": []
+  },
+  "p41": {
+   "file": "p41_techm_gmail_recruiter.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "gmail_recruiter"
+   ],
+   "jobs": [
+    {
+     "company": "Tech Mahindra",
+     "role": "Python Developer with GenAI",
+     "exp_min": 2,
+     "exp_max": 4,
+     "emails": [
+      "meghana.techm.hr@gmail.com"
+     ],
+     "links": [],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    }
+   ]
+  },
+  "p42": {
+   "file": "p42_wfh_youtube_scam.txt",
+   "source": "telegram",
+   "channel": "Jobs Forward",
+   "kind": "spam",
+   "tags": [
+    "scam"
+   ],
+   "jobs": []
+  },
+  "p43": {
+   "file": "p43_infosys_training_fee_scam.txt",
+   "source": "whatsapp",
+   "channel": "Freshers Jobs",
+   "kind": "spam",
+   "tags": [
+    "scam"
+   ],
+   "jobs": []
+  },
+  "p44": {
+   "file": "p44_phonepe_em.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "senior"
+   ],
+   "jobs": [
+    {
+     "company": "PhonePe",
+     "role": "Engineering Manager - Payments Platform",
+     "exp_min": 10,
+     "exp_max": null,
+     "emails": [],
+     "links": [
+      "phonepe.com/careers/job/7741230"
+     ],
+     "fit": "low"
+    }
+   ]
+  },
+  "p45": {
+   "file": "p45_classplus_form_and_email.txt",
+   "source": "telegram",
+   "channel": "Startup Jobs",
+   "kind": "job",
+   "tags": [
+    "gform",
+    "subject_hint"
+   ],
+   "jobs": [
+    {
+     "company": "Classplus",
+     "role": "Full Stack Developer",
+     "exp_min": 0,
+     "exp_max": 2,
+     "emails": [
+      "hiring@classplus.co"
+     ],
+     "links": [
+      "forms.gle/CpFullStack2026xyz"
+     ],
+     "fit": [
+      "low",
+      "mid"
+     ],
+     "subject_hint": "Full Stack - 2026"
+    }
+   ]
+  },
+  "p46": {
+   "file": "p46_slice_obfuscated_braces.txt",
+   "source": "telegram",
+   "channel": "Fintech Jobs",
+   "kind": "job",
+   "tags": [
+    "obfuscated_email"
+   ],
+   "jobs": [
+    {
+     "company": "slice",
+     "role": "Backend Engineer",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "careers@sliceit.com"
+     ],
+     "links": [],
+     "fit": "high"
+    }
+   ]
+  },
+  "p47": {
+   "file": "p47_navi_email_in_parens.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "subject_hint"
+   ],
+   "jobs": [
+    {
+     "company": "Navi",
+     "role": "SDE-1 Backend",
+     "exp_min": 0,
+     "exp_max": 2,
+     "emails": [
+      "talent@navi.com"
+     ],
+     "links": [],
+     "fit": "high",
+     "subject_hint": "SDE1-Backend"
+    }
+   ]
+  },
+  "p48": {
+   "file": "p48_ninjacart_negative_email.txt",
+   "source": "telegram",
+   "channel": "Startup Jobs",
+   "kind": "job",
+   "tags": [
+    "negative_email"
+   ],
+   "jobs": [
+    {
+     "company": "Ninjacart",
+     "role": "Backend Engineer",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [],
+     "forbid_emails": [
+      "info@ninjacart.com"
+     ],
+     "links": [
+      "ninjacart.darwinbox.in/ms/candidate/careers/a1b2c3"
+     ],
+     "fit": [
+      "high",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p49": {
+   "file": "p49_darwinbox_intern.txt",
+   "source": "whatsapp",
+   "channel": "Hyderabad Jobs",
+   "kind": "job",
+   "tags": [
+    "internship"
+   ],
+   "jobs": [
+    {
+     "company": "Darwinbox",
+     "role": "Software Development Intern",
+     "exp_min": [
+      0,
+      null
+     ],
+     "exp_max": [
+      0,
+      1,
+      null
+     ],
+     "emails": [
+      "intern.hiring@darwinbox.in"
+     ],
+     "links": [],
+     "fit": "low"
+    }
+   ]
+  },
+  "p50": {
+   "file": "p50_email_digest_four.txt",
+   "source": "telegram",
+   "channel": "Email Jobs India",
+   "kind": "job",
+   "tags": [
+    "digest",
+    "multi_email"
+   ],
+   "jobs": [
+    {
+     "company": "Capgemini",
+     "role": "Java Developer",
+     "exp_min": 3,
+     "exp_max": 5,
+     "emails": [
+      "cg.java.hiring@capgemini.com"
+     ],
+     "links": [],
+     "fit": [
+      "low",
+      "mid"
+     ]
+    },
+    {
+     "company": "Nykaa",
+     "role": "SDE 1 (Backend)",
+     "exp_min": 1,
+     "exp_max": 2,
+     "emails": [
+      "tech.careers@nykaa.com"
+     ],
+     "links": [],
+     "fit": "high"
+    },
+    {
+     "company": "Wipro",
+     "role": "Python + GenAI Developer",
+     "exp_min": 2,
+     "exp_max": 4,
+     "emails": [
+      "genai.hiring@wipro.com"
+     ],
+     "links": [],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    },
+    {
+     "company": [
+      "Tata 1mg",
+      "1mg"
+     ],
+     "role": "Backend Engineer (Python/Go)",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "hiring@1mg.com"
+     ],
+     "links": [],
+     "fit": [
+      "high",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p51": {
+   "file": "p51_hcl_walkin_java.txt",
+   "source": "whatsapp",
+   "channel": "Chennai Jobs",
+   "kind": "job",
+   "tags": [
+    "walkin",
+    "senior"
+   ],
+   "jobs": [
+    {
+     "company": "HCLTech",
+     "role": "Java Developer",
+     "exp_min": 4,
+     "exp_max": 8,
+     "emails": [],
+     "links": [],
+     "fit": "low"
+    }
+   ]
+  },
+  "p52": {
+   "file": "p52_composio_ashby.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "founder"
+   ],
+   "jobs": [
+    {
+     "company": "Composio",
+     "role": "Founding Engineer",
+     "exp_min": 1,
+     "exp_max": 4,
+     "emails": [],
+     "links": [
+      "jobs.ashbyhq.com/composio/7f3c2a10-ab12-4c3d-9e8f-001122334455"
+     ],
+     "fit": [
+      "high",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p53": {
+   "file": "p53_hinglish_scam.txt",
+   "source": "whatsapp",
+   "channel": "Jobs Forward",
+   "kind": "spam",
+   "tags": [
+    "scam",
+    "hinglish"
+   ],
+   "jobs": []
+  },
+  "p54": {
+   "file": "p54_freshworks_lnkd_2024.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "offcampus_batch",
+    "shortener"
+   ],
+   "jobs": [
+    {
+     "company": "Freshworks",
+     "role": "Associate Software Engineer",
+     "exp_min": 0,
+     "exp_max": [
+      0,
+      1,
+      2,
+      null
+     ],
+     "emails": [],
+     "links": [
+      "lnkd.in/gFwAsE24"
+     ],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    }
+   ]
+  },
+  "p55": {
+   "file": "p55_linkedin_hr_post_role_list.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "multi_role",
+    "subject_hint"
+   ],
+   "jobs": [
+    {
+     "company": "Ultrahuman",
+     "role": "Backend Engineer - Python/FastAPI",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "careers@ultrahuman.com"
+     ],
+     "links": [],
+     "fit": "high"
+    },
+    {
+     "company": "Ultrahuman",
+     "role": "iOS Engineer",
+     "exp_min": 2,
+     "exp_max": 5,
+     "emails": [
+      "careers@ultrahuman.com"
+     ],
+     "links": [],
+     "fit": "low"
+    },
+    {
+     "company": "Ultrahuman",
+     "role": "Product Designer",
+     "exp_min": 3,
+     "exp_max": null,
+     "emails": [
+      "careers@ultrahuman.com"
+     ],
+     "links": [],
+     "fit": "low"
+    }
+   ]
+  },
+  "p56": {
+   "file": "p56_tg_promo_link_first.txt",
+   "source": "telegram",
+   "channel": "Tech Jobs Daily",
+   "kind": "job",
+   "tags": [
+    "hidden_link",
+    "promo_link"
+   ],
+   "jobs": [
+    {
+     "company": "Groww",
+     "role": "Backend Engineer - Payments",
+     "exp_min": 1,
+     "exp_max": 4,
+     "emails": [],
+     "links": [
+      "groww.in/careers/backend-engineer-payments-7781"
+     ],
+     "fit": "high"
+    }
+   ]
+  },
+  "p57": {
+   "file": "p57_candidate_seeking.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "not_job",
+   "tags": [
+    "candidate_seeking"
+   ],
+   "jobs": []
+  },
+  "p58": {
+   "file": "p58_position_closed.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "not_job",
+   "tags": [
+    "closed"
+   ],
+   "jobs": []
+  },
+  "p59": {
+   "file": "p59_months_exp.txt",
+   "source": "whatsapp",
+   "channel": "Python Jobs",
+   "kind": "job",
+   "tags": [
+    "months_exp",
+    "uppercase_email"
+   ],
+   "jobs": [
+    {
+     "company": "Simpl",
+     "role": "Junior Python Developer (FastAPI)",
+     "exp_min": 0.5,
+     "exp_max": 2,
+     "emails": [
+      "talent.acquisition@getsimpl.com"
+     ],
+     "links": [],
+     "fit": "high"
+    }
+   ]
+  },
+  "p60": {
+   "file": "p60_recruiter_direct_email.txt",
+   "source": "gmail",
+   "subject": "Urgent opening: Backend Developer (Java) - PayU, Bangalore",
+   "channel": "Divya R <divya.r@quesscorp.com>",
+   "kind": "job",
+   "tags": [
+    "agency",
+    "recruiter_email"
+   ],
+   "jobs": [
+    {
+     "company": [
+      "PayU",
+      "PayU Payments"
+     ],
+     "role": "Backend Developer",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [
+      "divya.r@quesscorp.com"
+     ],
+     "links": [],
+     "fit": "high"
+    }
+   ]
+  },
+  "p61": {
+   "file": "p61_digest_with_paid_line.txt",
+   "source": "telegram",
+   "channel": "Off Campus Jobs 4U",
+   "kind": "job",
+   "tags": [
+    "digest",
+    "embedded_scam"
+   ],
+   "jobs": [
+    {
+     "company": "Postman",
+     "role": "SRE Intern",
+     "exp_min": [
+      0,
+      null
+     ],
+     "exp_max": [
+      0,
+      1,
+      null
+     ],
+     "emails": [],
+     "links": [
+      "postman.com/company/careers/sre-intern-2026"
+     ],
+     "fit": "low"
+    },
+    {
+     "company": "Mindtickle",
+     "role": "Software Engineer I (Backend)",
+     "exp_min": 0,
+     "exp_max": 2,
+     "emails": [],
+     "links": [
+      "jobs.lever.co/mindtickle/aa11bb22-se1-backend"
+     ],
+     "fit": "high"
+    },
+    {
+     "company": "BrowserStack",
+     "role": "Associate Software Engineer",
+     "exp_min": 0,
+     "exp_max": [
+      0,
+      1,
+      2,
+      null
+     ],
+     "emails": [],
+     "links": [
+      "browserstack.wd3.myworkdayjobs.com/External/job/Mumbai/ASE_R-4521"
+     ],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    }
+   ]
+  },
+  "p62": {
+   "file": "p62_jd_and_referral_form.txt",
+   "source": "telegram",
+   "channel": "Referral Hub",
+   "kind": "job",
+   "tags": [
+    "two_links"
+   ],
+   "jobs": [
+    {
+     "company": "Atlan",
+     "role": "Software Engineer - Backend (SDE 2)",
+     "exp_min": 2,
+     "exp_max": 5,
+     "emails": [],
+     "links": [
+      "jobs.ashbyhq.com/atlan/1f2e3d4c-backend-sde2",
+      "forms.gle/AtlanRefNov26"
+     ],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    }
+   ]
+  },
+  "p63": {
+   "file": "p63_long_jd_signature_email.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "long_jd",
+    "negative_email"
+   ],
+   "jobs": [
+    {
+     "company": "Zepto",
+     "role": "Software Engineer - Backend (SDE-1)",
+     "exp_min": 1,
+     "exp_max": 3,
+     "emails": [],
+     "forbid_emails": [
+      "partnerships@zeptonow.com"
+     ],
+     "links": [
+      "zeptonow.com/careers/sde1-payments-wallet-1123"
+     ],
+     "fit": [
+      "high",
+      "mid"
+     ]
+    }
+   ]
+  },
+  "p64": {
+   "file": "p64_mailto_uppercase.txt",
+   "source": "manual",
+   "channel": "linkedin",
+   "kind": "job",
+   "tags": [
+    "mailto",
+    "uppercase_email"
+   ],
+   "jobs": [
+    {
+     "company": "FamPay",
+     "role": "Backend Engineer (Node.js / TypeScript)",
+     "exp_min": 0,
+     "exp_max": 2,
+     "emails": [
+      "hiring@fampay.in"
+     ],
+     "links": [],
+     "fit": [
+      "mid",
+      "high"
+     ]
+    }
+   ]
+  },
+  "p65": {
+   "file": "p65_hinglish_fresher_range.txt",
+   "source": "whatsapp",
+   "channel": "AI Jobs India",
+   "kind": "job",
+   "tags": [
+    "hinglish",
+    "founder"
+   ],
+   "jobs": [
+    {
+     "company": "Bolna AI",
+     "role": "AI/ML Engineer",
+     "exp_min": 0,
+     "exp_max": 2,
+     "emails": [
+      "hiring@bolna.dev"
+     ],
+     "links": [],
+     "fit": [
+      "high",
+      "mid"
+     ]
+    }
+   ]
+  }
+ }
+}

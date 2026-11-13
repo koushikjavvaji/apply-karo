@@ -3,417 +3,745 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>Apply Karo</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
 <style>
 :root{
-  --bg:#f6f7f9;--panel:#fff;--ink:#14171c;--muted:#5d6673;--line:#e3e6eb;--soft:#eef1f5;
-  --accent:#4f46e5;--accent-ink:#fff;--good:#0f8a4f;--warn:#b26b00;--bad:#c22f3a;
-  --good-bg:#e5f6ed;--warn-bg:#fdf3e1;--bad-bg:#fdecee;--acc-bg:#eceafe;
-  --radius:12px;--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+  --bg:#f5f6f8;--panel:#fff;--ink:#14171c;--muted:#5d6673;--line:#e2e5ea;--soft:#eef1f5;
+  --accent:#4f46e5;--accent-ink:#fff;--good:#0f7a47;--warn:#9a5c00;--bad:#c22f3a;
+  --good-bg:#e3f5eb;--warn-bg:#fdf1dc;--bad-bg:#fdecee;--acc-bg:#eceafe;
+  --radius:12px;--shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.07);
 }
 @media (prefers-color-scheme:dark){:root{
   --bg:#0e1116;--panel:#161b22;--ink:#e6e9ee;--muted:#9aa4b2;--line:#29303a;--soft:#1d232c;
   --accent:#8b85ff;--accent-ink:#0e1116;--good:#3ccf8e;--warn:#f0b04a;--bad:#ff6b76;
   --good-bg:#11291e;--warn-bg:#2d2310;--bad-bg:#311519;--acc-bg:#23214a;--shadow:none}}
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
 a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+h2,h3,h4{letter-spacing:-.01em}h3{margin:0 0 8px;font-size:15px}h4{margin:14px 0 6px}
 header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
-.bar{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-.logo{font-weight:800;font-size:18px;letter-spacing:-.02em}.logo span{color:var(--accent)}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav button{background:none;border:0;padding:6px 10px;border-radius:8px;color:var(--muted);font:inherit;cursor:pointer}
+.bar{max-width:1120px;margin:0 auto;padding:8px 16px;display:flex;gap:12px;align-items:center}
+.logo{font-weight:800;font-size:18px;letter-spacing:-.02em;white-space:nowrap}.logo span{color:var(--accent)}
+nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}nav::-webkit-scrollbar{display:none}
+nav button{background:none;border:0;padding:6px 10px;border-radius:8px;color:var(--muted);font:inherit;cursor:pointer;white-space:nowrap}
+nav button:hover{color:var(--ink)}
 nav button.on{background:var(--acc-bg);color:var(--accent);font-weight:600}
-nav .pill{background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:0 6px;font-size:11px;margin-left:4px}
-.grow{flex:1}
-main{max-width:1180px;margin:0 auto;padding:16px}
-.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 12px;border-radius:8px;font:inherit;cursor:pointer;white-space:nowrap}
+nav .pill{background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:0 6px;font-size:11px;margin-left:4px;font-weight:600}
+nav .pill.warn{background:var(--warn);color:#fff}
+main,#runPanel{max-width:1120px;margin:0 auto;padding:16px}
+#runPanel{padding-bottom:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 12px;border-radius:8px;font:inherit;cursor:pointer;white-space:nowrap;text-decoration:none!important;min-height:32px}
 .btn:hover{border-color:var(--muted)}.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,nav button:focus-visible,.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .btn.good{background:var(--good);border-color:var(--good);color:#fff;font-weight:600}
-.btn.ghost{border-color:transparent;color:var(--muted)}
-.btn.sm{padding:3px 8px;font-size:12px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow)}
-.stat b{display:block;font-size:22px;letter-spacing:-.02em}.stat small{color:var(--muted)}
+.btn.ghost{border-color:transparent;color:var(--muted);background:none}.btn.ghost:hover{color:var(--ink);background:var(--soft)}
+.btn.sm{padding:3px 9px;font-size:12px;min-height:26px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.stat small{color:var(--muted)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px;box-shadow:var(--shadow)}
-.job{display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:start}
-.score{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:18px}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.card.banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.card.banner.warn{border-color:var(--warn);background:var(--warn-bg)}
+.job{display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:start}
+.score{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
+.score.sm{width:36px;height:30px;font-size:13px;border-radius:8px}
 .s-hi{background:var(--good-bg);color:var(--good)}.s-mid{background:var(--warn-bg);color:var(--warn)}.s-lo{background:var(--soft);color:var(--muted)}
-.title{font-weight:700;font-size:15px}.co{color:var(--muted)}
+.title{font-weight:700;font-size:15px;line-height:1.3}.co{color:var(--muted);font-weight:500}
 .meta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-.tag{background:var(--soft);color:var(--muted);border-radius:6px;padding:1px 7px;font-size:12px}
+.tag{background:var(--soft);color:var(--muted);border-radius:6px;padding:1px 7px;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag.mail{background:var(--acc-bg);color:var(--accent)}.tag.flag{background:var(--bad-bg);color:var(--bad)}
 .tag.ok{background:var(--good-bg);color:var(--good)}.tag.st{background:var(--warn-bg);color:var(--warn)}
-.why{margin:4px 0 0;padding-left:18px;color:var(--ink)}.why li{margin:1px 0}
-.actions{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:130px}
+.tag.flag{white-space:normal}
+.why{margin:4px 0 0;padding-left:18px}.why li{margin:1px 0}
+.actions{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:140px}
 .draft{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
-.draft label{font-size:12px;color:var(--muted);display:block;margin:6px 0 2px}
-input[type=text],input[type=number],textarea,select{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit}
-textarea{min-height:220px;resize:vertical;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.draft label,.lbl{font-size:12px;color:var(--muted);display:block;margin:8px 0 3px}
+input[type=text],input[type=email],input[type=number],input[type=search],textarea,select{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+textarea{min-height:200px;resize:vertical;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.muted{color:var(--muted)}.small{font-size:12px}
-table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.spread{justify-content:space-between}
+.muted{color:var(--muted)}.small{font-size:12px}.grow{flex:1}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
 th{font-size:12px;color:var(--muted);font-weight:600;background:var(--soft)}
-tr:hover td{background:var(--soft)}
-.empty{text-align:center;padding:48px 16px;color:var(--muted)}
-.empty h3{color:var(--ink);margin:0 0 6px}
-pre.log{background:var(--soft);border-radius:8px;padding:10px;max-height:300px;overflow:auto;font-size:12px;white-space:pre-wrap}
-pre.raw{white-space:pre-wrap;background:var(--soft);padding:10px;border-radius:8px;font-size:12.5px;max-height:320px;overflow:auto}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw}
+tbody tr{cursor:pointer}tbody tr:hover td,tbody tr.sel td{background:var(--soft)}
+.empty{text-align:center;padding:40px 16px}
+.empty h3{font-size:17px;margin:0 0 6px}.empty p{color:var(--muted);max-width:560px;margin:6px auto}
+.steps{text-align:left;max-width:520px;margin:14px auto 0;padding:0;list-style:none}
+.steps li{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}
+.steps li:last-child{border-bottom:0}
+code{background:var(--soft);border-radius:5px;padding:1px 5px;font-size:12px}
+pre.log{background:var(--soft);border-radius:8px;padding:10px;max-height:260px;overflow:auto;font-size:12px;white-space:pre-wrap;margin:8px 0 0}
+pre.raw{white-space:pre-wrap;word-break:break-word;background:var(--soft);padding:10px;border-radius:8px;font-size:12.5px;max-height:320px;overflow:auto}
+#toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:max-content;max-width:92vw}
+.toast{background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .toast.err{background:var(--bad);color:#fff}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.grid2>.card{margin:0;min-width:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .check{display:flex;gap:8px;align-items:baseline;padding:4px 0}
-.dot{width:8px;height:8px;border-radius:50%;display:inline-block}.dot.ok{background:var(--good)}.dot.no{background:var(--warn)}
-.spinner{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}.dot.ok{background:var(--good)}.dot.no{background:var(--warn)}
+.spinner{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;display:inline-block;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;justify-content:center;align-items:flex-start;padding:40px 16px;overflow:auto}
 .modal{background:var(--panel);border-radius:14px;max-width:820px;width:100%;padding:18px 20px;border:1px solid var(--line)}
-.bars{display:flex;gap:4px;align-items:flex-end;height:60px}.bars div{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px}
+.bars{display:flex;gap:4px;align-items:flex-end;height:70px}.bars div{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:3px 10px;cursor:pointer;user-select:none}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:3px 10px;cursor:pointer;user-select:none;background:var(--panel);color:var(--ink);font:inherit}
 .chip.on{background:var(--acc-bg);border-color:var(--accent);color:var(--accent)}
-kbd{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
-@media (max-width:720px){.job{grid-template-columns:44px 1fr}.actions{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}.score{width:42px;height:42px;font-size:15px}.grid2{grid-template-columns:1fr}td:nth-child(n+5),th:nth-child(n+5){display:none}}
+kbd{background:var(--soft);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font:11px ui-monospace,Menlo,monospace}
+.inline-ask{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--acc-bg);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kbdhelp td{border:0;padding:4px 8px}
+.hint{color:var(--muted);font-size:12px;margin-top:18px;text-align:center}
+.gone{opacity:0;transform:translateX(16px);transition:all .25s}
+@media (max-width:720px){
+  .bar{flex-wrap:wrap;padding:8px 12px}.logo{font-size:16px}#runBtn{margin-left:auto}
+  .stats{grid-template-columns:repeat(3,1fr);gap:6px}.stat{padding:8px 10px}.stat b{font-size:18px}.stat small{font-size:11px}
+  nav{order:3;flex-basis:100%}
+  main,#runPanel{padding:12px}
+  .job{grid-template-columns:40px 1fr;gap:10px}.score{width:40px;height:40px;font-size:15px}
+  .actions{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}.actions .btn{flex:1 1 auto}
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .hide-m{display:none}
+  .modal-bg{padding:0}.modal{border-radius:0;min-height:100%;padding:14px}
+  .hint{display:none}
+}
 </style>
 </head>
 <body>
 <header><div class="bar">
   <div class="logo">Apply <span>Karo</span></div>
-  <nav id="nav"></nav>
-  <div class="grow"></div>
-  <button class="btn primary" id="runBtn" onclick="runNow()">▶ Run now</button>
+  <nav id="nav" aria-label="Sections"></nav>
+  <button class="btn primary" id="runBtn" data-act="run" title="Collect new posts, score them and draft emails">▶ Run now</button>
 </div></header>
-<main id="main"></main>
+<section id="runPanel" hidden></section>
+<main id="main" aria-live="polite"><div class="empty muted"><span class="spinner"></span></div></main>
 <div id="modal"></div>
+<div id="toasts" role="status"></div>
 
 <script>
-const TABS = [
-  ["today","🎯 Today"],["drafts","✉️ Drafts"],["jobs","📋 All jobs"],["pipeline","📈 Pipeline"],
-  ["add","➕ Add posts"],["stats","📊 Insights"],["settings","⚙️ Setup"]];
-let tab = (location.hash||"#today").slice(1);
-let ov = {};
-const $ = s => document.querySelector(s);
-const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const api = async (path, opts={}) => {
-  const r = await fetch(path, {headers:{"Content-Type":"application/json"}, ...opts,
-    body: opts.body && typeof opts.body!=="string" && !(opts.body instanceof FormData) ? JSON.stringify(opts.body) : opts.body});
-  let d = null; try { d = await r.json(); } catch {}
-  if (!r.ok) throw new Error((d && (d.error||d.detail)) || r.statusText);
-  return d;
-};
-function toast(msg, err=false){const t=document.createElement("div");t.className="toast"+(err?" err":"");t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),err?6000:2600)}
-function scoreCls(s){return s>=75?"s-hi":s>=55?"s-mid":"s-lo"}
-function ago(iso){if(!iso)return"";const d=new Date(iso.includes("T")?iso:iso.replace(" ","T")+"Z");const h=(Date.now()-d)/36e5;if(isNaN(h))return"";if(h<1)return"just now";if(h<24)return Math.round(h)+"h ago";return Math.round(h/24)+"d ago"}
-function exp(j){if(j.exp_min==null&&j.exp_max==null)return"";if(j.exp_min===0&&(j.exp_max??1)<=1)return"Fresher";return `${j.exp_min??"?"}–${j.exp_max??"+"} yrs`}
+"use strict";
+/* ---------------------------------------------------------------- basics */
+const TABS = [["today","🎯 Today"],["drafts","✉️ Drafts"],["jobs","📋 All jobs"],["pipeline","📈 Pipeline"],
+              ["add","➕ Add posts"],["stats","📊 Insights"],["settings","⚙️ Setup"]];
+const TAB_KEYS = TABS.map(t=>t[0]);
+const S = {tab: tabFromHash(), ov:{}, seq:0, polling:false, sel:-1};
+const $ = (s, root=document) => root.querySelector(s);
+const $$ = (s, root=document) => [...root.querySelectorAll(s)];
+const store = {get(k,d){try{return sessionStorage.getItem(k) ?? d}catch{return d}}, set(k,v){try{sessionStorage.setItem(k,v)}catch{}}};
 
-function renderNav(){
-  const badge = {drafts: ov.drafts, today: (ov.counts?.shortlisted||0)+(ov.counts?.drafted||0)};
-  $("#nav").innerHTML = TABS.map(([k,l])=>`<button class="${k===tab?"on":""}" onclick="go('${k}')">${l}${badge[k]?`<span class="pill">${badge[k]}</span>`:""}</button>`).join("");
+// Escaping: every value interpolated through html`` is escaped unless wrapped in raw().
+const ESC = {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;","`":"&#96;"};
+const esc = s => String(s ?? "").replace(/[&<>"'`]/g, c => ESC[c]);
+class Raw { constructor(s){ this.s = s } toString(){ return this.s } }
+const raw = s => new Raw(String(s));
+const fmt = v => v instanceof Raw ? v.s : Array.isArray(v) ? v.map(fmt).join("") : (v == null || v === false) ? "" : esc(v);
+const html = (strs, ...vals) => raw(strs.reduce((o, s, i) => o + s + (i < vals.length ? fmt(vals[i]) : ""), ""));
+// Only http(s) links are ever rendered as clickable (job posts are untrusted: no javascript:, data:, file: ...)
+function safeUrl(u){
+  if (typeof u !== "string") return "";
+  u = u.trim(); if (!u) return "";
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) { if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(u)) u = "https://" + u; else return ""; }
+  try { const x = new URL(u); return (x.protocol === "http:" || x.protocol === "https:") ? x.href : ""; } catch { return ""; }
 }
-function go(t){tab=t;location.hash=t;render()}
-window.onhashchange=()=>{const t=location.hash.slice(1);if(t&&t!==tab){tab=t;render()}};
+const shortUrl = u => { try { const x = new URL(u); return (x.host + x.pathname).replace(/\/$/, "").slice(0, 60) } catch { return u.slice(0, 60) } };
 
-async function refreshOverview(){ov = await api("/api/overview");renderNav();setRunBtn(ov.running)}
-function setRunBtn(running){const b=$("#runBtn");b.disabled=running;b.innerHTML=running?'<span class="spinner"></span> Running…':"▶ Run now"}
+async function api(path, opts = {}){
+  const headers = {"X-Requested-With": "applykaro", ...(opts.headers || {})};
+  let body = opts.body;
+  if (body !== undefined && !(body instanceof FormData) && typeof body !== "string"){ body = JSON.stringify(body); headers["Content-Type"] = "application/json"; }
+  let r;
+  try { r = await fetch(path, {method: opts.method || (body !== undefined ? "POST" : "GET"), headers, body, credentials: "same-origin"}); }
+  catch { throw new Error("Can't reach Apply Karo. Is `uv run applykaro serve` still running?"); }
+  let d = null; try { d = await r.json(); } catch {}
+  if (!r.ok){
+    let msg = d && (d.error || d.detail);
+    if (Array.isArray(msg)) msg = msg.map(x => x.msg || JSON.stringify(x)).join("; ");
+    throw new Error(msg || `${r.status} ${r.statusText}`);
+  }
+  return d;
+}
+const post = (path, body = {}) => api(path, {method: "POST", body});
 
+function toast(msg, err = false){
+  const t = document.createElement("div"); t.className = "toast" + (err ? " err" : ""); t.textContent = msg;
+  $("#toasts").appendChild(t); setTimeout(() => t.remove(), err ? 7000 : 2800);
+}
+const scoreCls = s => s >= 75 ? "s-hi" : s >= 55 ? "s-mid" : "s-lo";
+function parseTime(iso){ if (!iso) return null; const s = String(iso); const d = new Date(/[T]/.test(s) ? s : s.replace(" ", "T") + "Z"); return isNaN(d) ? null : d; }
+function ago(iso){
+  const d = parseTime(iso); if (!d) return "";
+  const h = (Date.now() - d) / 36e5;
+  if (h < 1) return "just now"; if (h < 24) return Math.round(h) + "h ago";
+  const days = Math.round(h / 24); return days < 60 ? days + "d ago" : d.toLocaleDateString();
+}
+function exp(j){
+  const a = j.exp_min, b = j.exp_max;
+  if (a == null && b == null) return "";
+  if (Number(a) === 0 && (b == null || Number(b) <= 1)) return "Fresher";
+  return `${a ?? "?"}–${b ?? "+"} yrs`;
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const wc = s => (s || "").trim().split(/\s+/).filter(Boolean).length;
+const typing = el => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+
+/* ---------------------------------------------------------------- nav + run state */
+function tabFromHash(){ const t = (location.hash || "").slice(1); return TAB_KEYS.includes(t) ? t : "today"; }
+function renderNav(){
+  const ov = S.ov, c = ov.counts || {};
+  const badge = {today: (c.shortlisted || 0) + (c.drafted || 0), drafts: ov.drafts};
+  $("#nav").innerHTML = TABS.map(([k, l], i) => html`<button data-act="tab" data-tab="${k}" class="${k === S.tab ? "on" : ""}" title="${l.replace(/^\S+\s/, "")} (${i + 1})" aria-current="${k === S.tab ? "page" : "false"}">${l}${badge[k] ? html`<span class="pill ${k === "drafts" && ov.followups_due ? "warn" : ""}">${badge[k]}</span>` : ""}</button>`.s).join("");
+}
+function go(t){
+  if (!TAB_KEYS.includes(t)) t = "today";
+  if (t !== S.tab && dirtyEditors().length && !confirm("You have unsaved email edits. Leave this tab?")) return;
+  if (location.hash !== "#" + t) history.pushState(null, "", "#" + t);
+  S.tab = t; S.sel = -1; closeModal(true); render();
+}
+function onNav(){ const t = tabFromHash(); if (t !== S.tab){ S.tab = t; S.sel = -1; render(); } }
+window.addEventListener("hashchange", onNav); window.addEventListener("popstate", onNav);
+
+async function refreshOverview(){
+  try { S.ov = await api("/api/overview"); } catch (e) { toast(e.message, true); return S.ov; }
+  renderNav(); setRunBtn(S.ov.running); if (S.ov.running && !S.polling) pollRun();
+  return S.ov;
+}
+function setRunBtn(running){
+  const b = $("#runBtn"); b.disabled = !!running;
+  b.innerHTML = running ? '<span class="spinner"></span> Running…' : "▶ Run now";
+}
+
+/* ---------------------------------------------------------------- render */
+function dirtyEditors(){ return $$("[data-editor][data-dirty='1']"); }
+// true while the user is in the middle of something an automatic re-render would wipe
+function busyEditing(){ return dirtyEditors().length > 0 || !!$("#pasteText")?.value.trim() || typing(document.activeElement); }
 async function render(){
+  const seq = ++S.seq;
   renderNav();
   const m = $("#main");
-  try{
-    if(tab==="today") return renderToday(m);
-    if(tab==="drafts") return renderDrafts(m);
-    if(tab==="jobs") return renderJobs(m);
-    if(tab==="pipeline") return renderPipeline(m);
-    if(tab==="add") return renderAdd(m);
-    if(tab==="stats") return renderStats(m);
-    if(tab==="settings") return renderSettings(m);
-    go("today");
-  }catch(e){m.innerHTML=`<div class="card">Error: ${esc(e.message)}</div>`}
+  const views = {today: renderToday, drafts: renderDrafts, jobs: renderJobs, pipeline: renderPipeline, add: renderAdd, stats: renderStats, settings: renderSettings};
+  try {
+    const out = await views[S.tab]();
+    if (seq !== S.seq) return;            // a newer render started meanwhile
+    m.innerHTML = fmt(out);
+    S.sel = Math.min(S.sel, $$("[data-sel]", m).length - 1);
+    if (S.sel >= 0) select(S.sel, false);
+    if (S.tab === "settings") restoreChats();
+    autosize(m);
+  } catch (e) {
+    if (seq !== S.seq) return;
+    m.innerHTML = html`<div class="card empty"><h3>Something went wrong</h3><p>${e.message}</p><button class="btn" data-act="reload">Try again</button></div>`.s;
+  }
 }
 
 function statsRow(){
-  const c=ov.counts||{};
-  const applied=(c.applied||0)+(c.replied||0)+(c.interview||0)+(c.offer||0)+(c.rejected||0);
-  return `<div class="stats">
-    <div class="stat"><small>New today</small><b>${ov.today_new??0}</b></div>
-    <div class="stat"><small>Drafts ready</small><b>${ov.drafts??0}</b></div>
-    <div class="stat"><small>Applied</small><b>${applied}</b></div>
-    <div class="stat"><small>Reply rate</small><b>${ov.reply_rate!=null?ov.reply_rate+"%":"–"}</b></div>
-    <div class="stat"><small>Interviews</small><b>${(c.interview||0)+(c.offer||0)}</b></div>
-    <div class="stat"><small>Sent today</small><b>${ov.sent_today??0}<span class="muted small"> / ${ov.daily_cap}</span></b></div>
+  const ov = S.ov, c = ov.counts || {};
+  const applied = ov.sent ?? 0;
+  return html`<div class="stats">
+    <div class="stat"><small>New (24h)</small><b>${ov.today_new ?? 0}</b></div>
+    <div class="stat"><small>Drafts ready</small><b>${ov.drafts ?? 0}</b></div>
+    <div class="stat"><small>Applied by email</small><b>${applied}</b></div>
+    <div class="stat"><small>Reply rate</small><b>${ov.reply_rate != null ? ov.reply_rate + "%" : "–"}</b></div>
+    <div class="stat"><small>Interviews</small><b>${(c.interview || 0) + (c.offer || 0)}</b></div>
+    <div class="stat"><small>Sent today</small><b>${ov.sent_today ?? 0}<span class="muted small"> / ${ov.daily_cap ?? ""}</span></b></div>
   </div>`;
 }
 
-function jobCard(j, opts={}){
+/* ---------------------------------------------------------------- job card */
+function jobCard(j){
   const tags = [];
-  if(j.location) tags.push(`<span class="tag">📍 ${esc(j.location)}${j.work_mode&&j.work_mode!=="unknown"?" · "+j.work_mode:""}</span>`);
-  if(exp(j)) tags.push(`<span class="tag">${exp(j)}</span>`);
-  if(j.salary) tags.push(`<span class="tag">💰 ${esc(j.salary)}</span>`);
-  if(j.apply_emails.length) tags.push(`<span class="tag mail">✉️ ${esc(j.apply_emails.join(", "))}</span>`);
-  tags.push(`<span class="tag">${esc(j.source)}${j.channel?": "+esc(j.channel.slice(0,40)):""}</span>`);
-  if(j.seen_count>1) tags.push(`<span class="tag ok">🔁 posted in ${j.seen_count} places</span>`);
-  if(j.posted_at) tags.push(`<span class="tag">${ago(j.posted_at)}</span>`);
-  if(!["new","shortlisted","drafted"].includes(j.status)) tags.push(`<span class="tag st">${j.status}</span>`);
-  j.red_flags.forEach(f=>tags.push(`<span class="tag flag">⚠ ${esc(f)}</span>`));
-  const link = j.apply_links[0];
-  const canMail = j.apply_emails.length>0;
-  return `<div class="card" id="job-${j.id}">
+  if (j.location) tags.push(html`<span class="tag">📍 ${j.location}${j.work_mode && j.work_mode !== "unknown" ? " · " + j.work_mode : ""}</span>`);
+  if (exp(j)) tags.push(html`<span class="tag">${exp(j)}</span>`);
+  if (j.salary) tags.push(html`<span class="tag">💰 ${j.salary}</span>`);
+  if (j.apply_emails.length) tags.push(html`<span class="tag mail" title="${j.apply_emails.join(", ")}">✉️ ${j.apply_emails.join(", ")}</span>`);
+  tags.push(html`<span class="tag" title="${j.channel || ""}">${j.source}${j.channel ? ": " + String(j.channel).slice(0, 40) : ""}</span>`);
+  if (j.seen_count > 1) tags.push(html`<span class="tag ok">🔁 posted in ${j.seen_count} places</span>`);
+  if (j.posted_at) tags.push(html`<span class="tag">${ago(j.posted_at)}</span>`);
+  if (!["new", "shortlisted", "drafted"].includes(j.status)) tags.push(html`<span class="tag st">${j.status}</span>`);
+  j.red_flags.forEach(f => tags.push(html`<span class="tag flag">⚠ ${f}</span>`));
+  const link = j.apply_links.map(safeUrl).find(Boolean);
+  const canMail = j.apply_emails.length > 0;
+  const done = ["applied", "replied", "interview", "offer", "rejected"].includes(j.status) || j.n_sending > 0;
+  if (j.n_sending > 0) tags.push(html`<span class="tag st">⏳ sending…</span>`);
+  return html`<article class="card" id="job-${j.id}" data-sel data-job="${j.id}">
    <div class="job">
-    <div class="score ${scoreCls(j.fit_score??0)}" title="Fit score">${j.fit_score??"–"}</div>
-    <div>
-      <div class="title">${esc(j.role||"Role not stated")} <span class="co">· ${esc(j.company||"Unknown company")}</span></div>
-      <div class="meta">${tags.join("")}</div>
-      ${j.fit_reasons.length?`<ul class="why">${j.fit_reasons.slice(0,3).map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`:""}
-      ${j.summary?`<div class="muted small" style="margin-top:4px">${esc(j.summary).replace(/\n/g,"<br>")}</div>`:""}
-      <div id="draft-${j.id}"></div>
+    <div class="score ${scoreCls(j.fit_score ?? 0)}" title="Fit score (0-100)">${j.fit_score ?? "–"}</div>
+    <div style="min-width:0">
+      <div class="title">${j.role || "Role not stated"} <span class="co">· ${j.company || "Unknown company"}</span></div>
+      <div class="meta">${tags}</div>
+      ${j.fit_reasons.length ? html`<ul class="why">${j.fit_reasons.slice(0, 3).map(r => html`<li>${r}</li>`)}</ul>` : ""}
+      ${j.summary ? html`<div class="muted small" style="margin-top:4px;white-space:pre-line">${j.summary}</div>` : ""}
+      <div class="draftbox" data-draftbox="${j.id}"></div>
+      <div class="askbox"></div>
     </div>
     <div class="actions">
-      ${canMail?`<button class="btn ${j.n_drafts?"":"primary"}" onclick="openDraft(${j.id}, ${j.n_drafts?0:1})">${j.n_drafts?"✉️ Review email":"✨ Write email"}</button>`:""}
-      ${link?`<a class="btn ${canMail?"":"primary"}" href="${esc(link)}" target="_blank" rel="noopener" onclick="appliedPrompt(${j.id})">↗ Apply link</a>`:""}
-      <button class="btn sm ghost" onclick="showJob(${j.id})">Details</button>
-      ${["applied","replied","interview","offer"].includes(j.status)?"":`<button class="btn sm ghost" onclick="setStatus(${j.id},'applied')">✓ Mark applied</button>`}
-      ${j.status==="ignored"?`<button class="btn sm ghost" onclick="setStatus(${j.id},'new')">↺ Restore</button>`:`<button class="btn sm ghost" onclick="setStatus(${j.id},'ignored')">✕ Not for me</button>`}
+      ${canMail && !done ? html`<button class="btn ${j.n_drafts ? "" : "primary"}" data-act="email" data-job="${j.id}" title="Open the email (e)">${j.n_drafts ? "✉️ Review email" : "✨ Write email"}</button>` : ""}
+      ${link ? html`<a class="btn ${canMail ? "" : "primary"}" href="${link}" target="_blank" rel="noopener noreferrer" data-act="applylink" data-job="${j.id}" title="Open apply link (o)">↗ Apply link</a>` : ""}
+      <button class="btn sm ghost" data-act="details" data-job="${j.id}" title="Details (Enter)">Details</button>
+      ${done ? "" : html`<button class="btn sm ghost" data-act="status" data-status="applied" data-job="${j.id}">✓ Mark applied</button>`}
+      ${j.status === "ignored" ? html`<button class="btn sm ghost" data-act="status" data-status="new" data-job="${j.id}">↺ Restore</button>`
+        : done ? "" : html`<button class="btn sm ghost" data-act="status" data-status="ignored" data-job="${j.id}" title="Hide (x)">✕ Not for me</button>`}
     </div>
-   </div></div>`;
+   </div></article>`;
 }
 
-async function renderToday(m){
-  await refreshOverview();
-  const jobs = await api("/api/jobs?view=today");
-  const fu = (await api("/api/drafts")).filter(d=>d.kind==="followup");
-  let html = statsRow();
-  if(fu.length) html += `<div class="card" style="border-color:var(--warn)"><b>⏰ ${fu.length} follow-up${fu.length>1?"s":""} due.</b> <span class="muted">Most people never follow up, and that's your edge.</span> <button class="btn sm" onclick="go('drafts')">Review</button></div>`;
-  if(!jobs.length){
-    html += `<div class="card empty"><h3>No shortlist yet</h3>
-      <p>Hit <b>Run now</b> to pull fresh posts, or add some on the <a href="#add" onclick="go('add')">Add posts</a> tab.<br>
-      Today's top ${esc((await api('/api/settings')).settings.daily_top_n)} matches land here with emails drafted.</p></div>`;
+function setupSteps(){
+  const st = S.ov.setup || {};
+  const steps = [
+    [st.resume, raw("Put your <b>resume.pdf</b> in the project folder (or upload it in <a href='#settings'>Setup</a>)")],
+    [st.gmail, raw("Connect Gmail to send emails and read job alerts: <code>uv run applykaro gmail-setup</code>")],
+    [st.telegram, raw("Connect Telegram job groups (optional): <code>uv run applykaro telegram-login</code>")],
+  ];
+  if (steps.every(s => s[0])) return "";
+  return html`<ul class="steps">${steps.map(([ok, txt]) => html`<li><span class="dot ${ok ? "ok" : "no"}"></span><span>${ok ? html`<s class="muted">${raw(txt.s.replace(/<[^>]+>/g, ""))}</s>` : txt}</span></li>`)}</ul>`;
+}
+
+async function renderToday(){
+  const [ov, jobs, ds] = await Promise.all([refreshOverview(), api("/api/jobs?view=today"), api("/api/drafts")]);
+  const fu = ds.filter(d => d.kind === "followup");
+  const parts = [statsRow()];
+  if (fu.length) parts.push(html`<div class="card banner warn"><b>⏰ ${plural(fu.length, "follow-up")} due.</b><span class="muted grow">Most people never follow up. That's your edge.</span><button class="btn sm primary" data-act="tab" data-tab="drafts">Review follow-ups</button></div>`);
+  if (!jobs.length){
+    const total = Object.values(ov.counts || {}).reduce((a, b) => a + b, 0);
+    let body;
+    if (ov.running) body = html`<h3>Working on it…</h3><p>The run is collecting and scoring posts. Your shortlist appears here when it finishes.</p>`;
+    else if (!total) body = html`<h3>No jobs yet. Let's get your first batch.</h3>
+      <p>Paste a few job posts from LinkedIn or WhatsApp on <a href="#add">Add posts</a>, or hit <b>Run now</b> to pull from your connected sources.</p>${setupSteps()}`;
+    else if (!ov.setup?.profile) body = html`<h3>Add your resume to get a shortlist</h3>
+      <p>${plural(total, "job")} collected, but without your resume Apply Karo can't score fit or write emails. Put <b>resume.pdf</b> in the project folder or upload it in <a href="#settings">Setup</a>, then <b>Run now</b>.</p>`;
+    else body = html`<h3>You're all caught up 🎉</h3>
+      <p>Nothing shortlisted right now. Fresh posts arrive with tonight's run, or hit <b>Run now</b>.
+      Jobs below the fit bar (55) are under <a href="#jobs">All jobs</a> if you want to dig.</p>
+      ${ov.counts?.applied ? html`<p><a href="#pipeline">${plural(ov.counts.applied, "application")} waiting for replies →</a></p>` : ""}`;
+    parts.push(html`<div class="card empty">${body}</div>`);
   } else {
-    html += `<div class="row" style="margin:4px 0 10px"><b>Today's top ${jobs.length}</b><span class="muted small">Sorted by fit. Email first: direct mails to recruiters get far more replies than portals.</span></div>`;
-    html += jobs.map(j=>jobCard(j)).join("");
+    parts.push(html`<div class="row spread" style="margin:4px 0 10px"><b>Today's top ${jobs.length}</b><span class="muted small hide-m">Sorted by fit. Direct emails to recruiters get far more replies than portals.</span></div>`);
+    parts.push(jobs.map(jobCard));
+    parts.push(html`<div class="hint">Keys: <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>e</kbd> email · <kbd>s</kbd> send · <kbd>o</kbd> apply link · <kbd>x</kbd> hide · <kbd>?</kbd> all shortcuts</div>`);
   }
-  m.innerHTML = html;
+  return parts;
 }
 
-async function openDraft(jobId, generate){
-  const box = $("#draft-"+jobId);
-  if(box.dataset.open==="1" && !generate){box.innerHTML="";box.dataset.open="";return}
-  box.dataset.open="1";
-  let d = await api(`/api/jobs/${jobId}`);
-  let draft = d.emails.filter(e=>e.status==="draft").pop();
-  if(!draft || generate){
-    box.innerHTML = `<div class="draft muted"><span class="spinner"></span> Writing a tailored email…</div>`;
-    try{ await api(`/api/jobs/${jobId}/draft`,{method:"POST",body:{}}); }catch(e){box.innerHTML=`<div class="draft">Couldn't draft: ${esc(e.message)}</div>`;return}
-    d = await api(`/api/jobs/${jobId}`); draft = d.emails.filter(e=>e.status==="draft").pop();
-    refreshOverview();
-  }
-  box.innerHTML = draftEditor(draft, d.job);
-}
-
-function draftEditor(e, job){
-  const sent = (job?.status && ["applied"].includes(job.status));
-  return `<div class="draft" id="ed-${e.id}">
-    <div class="row"><b>${e.kind==="followup"?"Follow-up":"Application"} email</b><span class="tag">${esc(e.angle||"")}</span>
-    ${e.error?`<span class="tag flag">last error: ${esc(e.error)}</span>`:""}</div>
-    <label>To</label><input type="text" id="to-${e.id}" value="${esc(e.to_addr)}">
-    <label>Subject</label><input type="text" id="sub-${e.id}" value="${esc(e.subject)}">
-    <label>Body ${e.kind==="application"?"<span class='muted'>(resume.pdf attached automatically)</span>":"<span class='muted'>(sent as a reply in the same thread)</span>"}</label>
-    <textarea id="body-${e.id}">${esc(e.body)}</textarea>
+/* ---------------------------------------------------------------- drafts / editor */
+function draftEditor(e){
+  const isF = e.kind === "followup";
+  return html`<div class="draft" data-editor="${e.id}" data-job="${e.job_id}">
+    <div class="row"><b>${isF ? "Follow-up" : "Application"} email</b>${e.angle ? html`<span class="tag">${e.angle}</span>` : ""}
+    ${e.error ? html`<span class="tag flag" title="${e.error}">last send failed: ${String(e.error).slice(0, 80)}</span>` : ""}</div>
+    <label>To</label><input type="text" inputmode="email" data-f="to_addr" value="${e.to_addr || ""}" placeholder="recruiter@company.com" autocomplete="off">
+    <label>Subject</label><input type="text" data-f="subject" value="${e.subject || ""}">
+    <label>Body <span class="muted">${isF ? "(sent as a reply in the same Gmail thread)" : "(your resume is attached automatically)"}</span></label>
+    <textarea data-f="body">${e.body || ""}</textarea>
     <div class="row" style="margin-top:8px">
-      <button class="btn good" onclick="sendEmail(${e.id}, ${e.job_id})">Send now</button>
-      <button class="btn" onclick="saveDraft(${e.id})">Save</button>
-      ${e.kind==="application"?`<button class="btn" onclick="openDraft(${e.job_id},1)">↻ Rewrite</button>`:""}
-      <button class="btn ghost" onclick="discard(${e.id}, ${e.job_id})">Discard</button>
-      <span class="muted small" id="wc-${e.id}">${wc(e.body)} words</span>
+      <button class="btn good" data-act="send" data-id="${e.id}" title="Send (s, or ⌘/Ctrl+Enter in the editor)">Send now</button>
+      <button class="btn" data-act="save" data-id="${e.id}">Save</button>
+      ${isF ? "" : html`<button class="btn" data-act="rewrite" data-job="${e.job_id}" title="Ask Claude for a fresh draft">↻ Rewrite</button>`}
+      <button class="btn ghost" data-act="discard" data-id="${e.id}">Discard</button>
+      <span class="muted small grow" style="text-align:right" data-wc>${wc(e.body)} words</span>
     </div></div>`;
 }
-const wc = s => (s||"").trim().split(/\s+/).filter(Boolean).length;
-document.addEventListener("input", ev=>{const m=ev.target.id?.match(/^body-(\d+)/);if(m){const w=$("#wc-"+m[1]);if(w)w.textContent=wc(ev.target.value)+" words"}});
+function editorVals(ed){ const v = {}; $$("[data-f]", ed).forEach(i => v[i.dataset.f] = i.value); return v; }
+function autosize(root = document){ $$("[data-editor] textarea", root).forEach(t => { t.style.height = "auto"; t.style.height = Math.min(640, t.scrollHeight + 4) + "px"; }); }
+document.addEventListener("input", ev => {
+  const ed = ev.target.closest?.("[data-editor]"); if (!ed) return;
+  if (ev.target.tagName === "TEXTAREA") autosize(ed);
+  ed.dataset.dirty = "1";
+  if (ev.target.dataset.f === "body"){ const w = $("[data-wc]", ed); if (w) w.textContent = wc(ev.target.value) + " words"; }
+});
+window.addEventListener("beforeunload", e => { if (dirtyEditors().length){ e.preventDefault(); e.returnValue = ""; } });
 
-function edVals(id){return {to_addr:$("#to-"+id).value, subject:$("#sub-"+id).value, body:$("#body-"+id).value}}
-async function saveDraft(id){try{await api(`/api/emails/${id}`,{method:"POST",body:edVals(id)});toast("Saved")}catch(e){toast(e.message,true)}}
-async function sendEmail(id, jobId){
-  const v = edVals(id);
-  if(!confirm(`Send to ${v.to_addr}?\n\nSubject: ${v.subject}`)) return;
-  const btn = event.target; btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Sending';
-  try{ const r = await api(`/api/emails/${id}/send`,{method:"POST",body:v});
-    toast("Sent ✓"+(r.attached?` with ${r.attached}`:"")); await refreshOverview(); render();
-  }catch(e){toast("Send failed: "+e.message,true); btn.disabled=false; btn.textContent="Send now"}
+async function openDraft(box, jobId, generate = false){
+  if (!box) return;
+  if (box.dataset.open === "1" && !generate){ if ($("[data-editor][data-dirty='1']", box) && !confirm("Close without saving your edits?")) return; box.innerHTML = ""; box.dataset.open = ""; return; }
+  box.dataset.open = "1";
+  box.innerHTML = '<div class="draft muted"><span class="spinner"></span> Loading…</div>';
+  try {
+    let d = await api(`/api/jobs/${jobId}`);
+    let draft = d.emails.filter(e => e.status === "draft").pop();
+    if (!draft || generate){
+      box.innerHTML = '<div class="draft muted row"><span class="spinner"></span> Claude is writing a tailored email (10-40s)…</div>';
+      await post(`/api/jobs/${jobId}/draft`, {});
+      d = await api(`/api/jobs/${jobId}`); draft = d.emails.filter(e => e.status === "draft").pop();
+      refreshOverview();
+    }
+    if (!draft) throw new Error("no draft was created");
+    box.innerHTML = draftEditor(draft).s;
+    autosize(box);
+    const t = $("textarea", box); if (t) t.focus({preventScroll: true});
+  } catch (e) {
+    box.innerHTML = html`<div class="draft"><span class="tag flag">Couldn't draft</span> ${e.message}</div>`.s; box.dataset.open = "";
+  }
 }
-async function discard(id, jobId){await api(`/api/emails/${id}/discard`,{method:"POST"});toast("Discarded");render()}
-async function setStatus(id, status){await api(`/api/jobs/${id}/status`,{method:"POST",body:{status}});toast(status==="ignored"?"Hidden":"Marked "+status);
-  const el=$("#job-"+id); if(el&&tab!=="pipeline") el.remove(); else render(); refreshOverview()}
-function appliedPrompt(id){setTimeout(()=>{if(confirm("Did you apply on that link? Mark as applied?")) setStatus(id,"applied")},1500)}
 
-async function renderDrafts(m){
+async function sendFrom(ed){
+  if (!ed) return;
+  const id = ed.dataset.editor, v = editorVals(ed);
+  const btn = $("[data-act=send]", ed);
+  if (btn?.disabled) return;
+  if (!v.to_addr.trim()) return toast("Add the recruiter's email in To first", true);
+  if (!confirm(`Send this email now?\n\nTo: ${v.to_addr}\nSubject: ${v.subject}\n\n${v.body.slice(0, 300)}${v.body.length > 300 ? "…" : ""}`)) return;
+  if (btn){ btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Sending'; }
+  try {
+    const r = await post(`/api/emails/${id}/send`, v);
+    ed.dataset.dirty = "";
+    toast("Sent ✓" + (r.attached ? ` with ${r.attached}` : ""));
+    const card = ed.closest("[data-sel]");
+    if (card && !$("#modal").contains(card)){ card.classList.add("gone"); setTimeout(() => { card.remove(); }, 260); }
+    closeModal();
+    await refreshOverview();
+    setTimeout(render, 280);
+  } catch (e) {
+    toast(e.message, true);
+    if (btn){ btn.disabled = false; btn.textContent = "Send now"; }
+  }
+}
+
+async function renderDrafts(){
   await refreshOverview();
   const ds = await api("/api/drafts");
-  if(!ds.length){m.innerHTML=`<div class="card empty"><h3>No drafts waiting</h3><p>Drafts appear here after a run, or when you hit <b>Write email</b> on any job.</p></div>`;return}
-  m.innerHTML = `<div class="row" style="margin-bottom:10px"><b>${ds.length} draft${ds.length>1?"s":""} to review</b><span class="muted small">Read, tweak one line to sound like you, then send.</span></div>` +
-    ds.map(e=>`<div class="card"><div class="row"><div class="score ${scoreCls(e.fit_score??0)}" style="width:40px;height:40px;font-size:15px">${e.fit_score??"–"}</div>
-      <div><div class="title">${esc(e.role)} <span class="co">· ${esc(e.company)}</span></div><div class="muted small">${esc(e.location||"")}</div></div></div>
-      ${draftEditor(e,{})}</div>`).join("");
+  if (!ds.length) return html`<div class="card empty"><h3>No drafts waiting</h3>
+    <p>Each run drafts emails for your top matches that accept applications by email. You can also open any job and hit <b>Write email</b>.</p>
+    <p><a href="#today">Back to Today →</a></p></div>`;
+  const fu = ds.filter(d => d.kind === "followup").length;
+  return [html`<div class="row spread" style="margin-bottom:10px"><b>${plural(ds.length, "draft")} to review${fu ? html` <span class="tag st">${fu} follow-up${fu > 1 ? "s" : ""}</span>` : ""}</b>
+      <span class="muted small hide-m">Read it, tweak one line so it sounds like you, send.</span></div>`,
+    ds.map(e => html`<article class="card" data-sel data-job="${e.job_id}" data-email="${e.id}"><div class="row">
+      <div class="score sm ${scoreCls(e.fit_score ?? 0)}">${e.fit_score ?? "–"}</div>
+      <div class="grow" style="min-width:0"><div class="title">${e.role || "Role"} <span class="co">· ${e.company || "Company"}</span></div><div class="muted small">${e.location || ""}</div></div>
+      <button class="btn sm ghost" data-act="details" data-job="${e.job_id}">Details</button></div>
+      ${draftEditor(e)}</article>`)];
 }
 
-async function renderJobs(m){
-  const view = sessionStorage.getItem("jobsView")||"all";
-  const q = sessionStorage.getItem("jobsQ")||"";
-  const jobs = await api(`/api/jobs?view=${view}&q=${encodeURIComponent(q)}&limit=500`);
-  const views=[["all","All"],["new","Not shortlisted"],["email_only","Email-to-apply"],["applied","Applied"],["ignored","Hidden"]];
-  m.innerHTML = `<div class="row" style="margin-bottom:10px">
-     <div class="chips">${views.map(([k,l])=>`<span class="chip ${k===view?"on":""}" onclick="sessionStorage.setItem('jobsView','${k}');render()">${l}</span>`).join("")}</div>
-     <div class="grow"></div><input type="text" id="q" placeholder="Search company, role, skill… (Enter)" value="${esc(q)}" style="max-width:300px"
-       onkeydown="if(event.key==='Enter'){sessionStorage.setItem('jobsQ',this.value);render()}"></div>
-    ${jobs.length?`<table><thead><tr><th>Fit</th><th>Role · Company</th><th>Apply</th><th>Status</th><th>Location</th><th>Exp</th><th>Source</th><th>Seen</th></tr></thead><tbody>
-    ${jobs.map(j=>`<tr style="cursor:pointer" onclick="showJob(${j.id})"><td><span class="score ${scoreCls(j.fit_score??0)}" style="width:34px;height:28px;font-size:13px;border-radius:7px">${j.fit_score??"–"}</span></td>
-      <td><b>${esc(j.role)}</b><br><span class="muted">${esc(j.company)}</span></td>
-      <td>${j.apply_emails.length?'<span class="tag mail">email</span>':""}${j.apply_links.length?'<span class="tag">link</span>':""}</td>
-      <td><span class="tag">${j.status}</span></td><td class="small">${esc(j.location)}</td><td class="small">${exp(j)}</td>
-      <td class="small">${esc(j.source)}</td><td class="small">${ago(j.posted_at)}</td></tr>`).join("")}</tbody></table>`
-    :`<div class="card empty"><h3>Nothing here</h3><p>Try another filter.</p></div>`}`;
+/* ---------------------------------------------------------------- all jobs */
+async function renderJobs(){
+  const view = store.get("jobsView", "all"), q = store.get("jobsQ", "");
+  const jobs = await api(`/api/jobs?view=${encodeURIComponent(view)}&q=${encodeURIComponent(q)}&limit=500`);
+  const views = [["all", "All"], ["new", "Not shortlisted"], ["email_only", "Email-to-apply"], ["applied", "Applied"], ["ignored", "Hidden"]];
+  return html`<div class="row" style="margin-bottom:10px">
+     <div class="chips">${views.map(([k, l]) => html`<button class="chip ${k === view ? "on" : ""}" data-act="jobsview" data-view="${k}">${l}</button>`)}</div>
+     <div class="grow"></div><input type="search" id="q" placeholder="Search company, role, skill… (/ then Enter)" value="${q}" style="max-width:320px"></div>
+    ${jobs.length ? html`<div class="tablewrap"><table><thead><tr><th>Fit</th><th>Role · Company</th><th>Apply</th><th>Status</th><th class="hide-m">Location</th><th class="hide-m">Exp</th><th class="hide-m">Source</th><th class="hide-m">Posted</th></tr></thead><tbody>
+    ${jobs.map(j => html`<tr data-sel data-job="${j.id}" data-act="details"><td><span class="score sm ${scoreCls(j.fit_score ?? 0)}">${j.fit_score ?? "–"}</span></td>
+      <td><b>${j.role || "Role not stated"}</b><br><span class="muted">${j.company || "Unknown"}</span></td>
+      <td>${j.apply_emails.length ? raw('<span class="tag mail">email</span> ') : ""}${j.apply_links.length ? raw('<span class="tag">link</span>') : ""}</td>
+      <td><span class="tag">${j.status}</span></td><td class="small hide-m">${j.location}</td><td class="small hide-m">${exp(j)}</td>
+      <td class="small hide-m">${j.source}</td><td class="small hide-m">${ago(j.posted_at)}</td></tr>`)}</tbody></table></div>
+      <p class="muted small">${plural(jobs.length, "job")}${jobs.length >= 500 ? " (showing the top 500)" : ""}</p>`
+    : html`<div class="card empty"><h3>Nothing here</h3><p>${q ? html`No match for “${q}”. <a href="#" data-act="clearq">Clear search</a>` : "Try another filter, or add posts on the Add posts tab."}</p></div>`}`;
 }
 
+/* ---------------------------------------------------------------- job details modal */
 async function showJob(id){
-  const d = await api(`/api/jobs/${id}`); const j=d.job;
-  const statuses=["new","shortlisted","applied","replied","interview","offer","rejected","ignored"];
-  $("#modal").innerHTML = `<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">
-    <div class="row"><div class="score ${scoreCls(j.fit_score??0)}">${j.fit_score??"–"}</div>
-      <div class="grow"><div class="title">${esc(j.role)} · ${esc(j.company)}</div><div class="muted small">${esc(j.location)} · ${exp(j)} ${j.salary?" · "+esc(j.salary):""}</div></div>
-      <button class="btn ghost" onclick="closeModal()">✕</button></div>
-    <div class="meta" style="margin-top:10px">${j.skills.map(s=>`<span class="tag">${esc(s)}</span>`).join("")}</div>
-    ${j.fit_reasons.length?`<b>Why it fits</b><ul class="why">${j.fit_reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`:""}
-    ${j.red_flags.length?`<p>${j.red_flags.map(f=>`<span class="tag flag">⚠ ${esc(f)}</span>`).join(" ")}</p>`:""}
-    <p>${j.apply_emails.map(e=>`<span class="tag mail">✉️ ${esc(e)}</span>`).join(" ")}
-       ${j.apply_links.map(l=>`<a class="tag" href="${esc(l)}" target="_blank" rel="noopener">↗ ${esc(l.slice(0,60))}</a>`).join(" ")}</p>
-    <div class="row"><label class="muted small">Status</label><select style="max-width:180px" onchange="setStatus(${j.id},this.value)">${statuses.map(s=>`<option ${s===j.status?"selected":""}>${s}</option>`).join("")}</select>
-      ${j.apply_emails.length?`<button class="btn" onclick="closeModal();go('today');setTimeout(()=>openDraft(${j.id},${d.emails.some(e=>e.status==='draft')?0:1}),400)">✉️ Email</button>`:""}
-      ${d.raw?.url?`<a class="btn" href="${esc(d.raw.url)}" target="_blank" rel="noopener">Open original post</a>`:""}</div>
-    ${d.emails.length?`<h4>Emails</h4>${d.emails.map(e=>`<div class="card"><div class="row"><span class="tag ${e.status==="sent"?"ok":""}">${e.kind} · ${e.status}</span><span class="muted small">${esc(e.to_addr)} ${e.sent_at?"· "+ago(e.sent_at):""}</span></div><b>${esc(e.subject)}</b><pre class="raw">${esc(e.body)}</pre></div>`).join("")}`:""}
-    ${d.replies.length?`<h4>Replies</h4>${d.replies.map(r=>`<div class="card"><span class="tag ${r.classification==="positive"?"ok":r.classification==="rejection"?"flag":""}">${r.classification}</span> <b>${esc(r.subject)}</b> <span class="muted small">${esc(r.from_addr)} · ${ago(r.received_at)}</span><pre class="raw">${esc(r.snippet)}</pre></div>`).join("")}`:""}
-    <h4>Original post <span class="muted small">(${esc(d.raw?.source)} · ${esc(d.raw?.channel)})</span></h4><pre class="raw">${esc(d.raw?.text)}</pre>
-  </div></div>`;
+  let d;
+  try { d = await api(`/api/jobs/${id}`); } catch (e) { return toast(e.message, true); }
+  const j = d.job;
+  const statuses = ["new", "shortlisted", "drafted", "applied", "replied", "interview", "offer", "rejected", "ignored"];
+  const hasDraft = d.emails.some(e => e.status === "draft");
+  const links = j.apply_links.map(l => [l, safeUrl(l)]);
+  const orig = safeUrl(d.raw?.url || j.source_url || "");
+  $("#modal").innerHTML = html`<div class="modal-bg" data-act="modalbg"><div class="modal" role="dialog" aria-modal="true" aria-label="Job details" data-sel data-job="${j.id}">
+    <div class="row" style="align-items:flex-start"><div class="score ${scoreCls(j.fit_score ?? 0)}">${j.fit_score ?? "–"}</div>
+      <div class="grow" style="min-width:0"><div class="title">${j.role || "Role not stated"} · ${j.company || "Unknown company"}</div>
+      <div class="muted small">${[j.location, exp(j), j.salary, j.work_mode !== "unknown" ? j.work_mode : ""].filter(Boolean).join(" · ")}</div></div>
+      <button class="btn ghost" data-act="close" aria-label="Close">✕</button></div>
+    <div class="meta" style="margin-top:10px">${j.skills.map(s => html`<span class="tag">${s}</span>`)}</div>
+    ${j.fit_reasons.length ? html`<b>Why it fits</b><ul class="why">${j.fit_reasons.map(r => html`<li>${r}</li>`)}</ul>` : ""}
+    ${j.red_flags.length ? html`<p>${j.red_flags.map(f => html`<span class="tag flag">⚠ ${f}</span> `)}</p>` : ""}
+    ${j.summary ? html`<p class="small" style="white-space:pre-line">${j.summary}</p>` : ""}
+    <p class="meta">${j.apply_emails.map(e => html`<span class="tag mail">✉️ ${e}</span>`)}
+       ${links.map(([l, u]) => u ? html`<a class="tag" href="${u}" target="_blank" rel="noopener noreferrer" title="${u}">↗ ${shortUrl(u)}</a>` : html`<span class="tag" title="not a web link">${String(l).slice(0, 60)}</span>`)}</p>
+    <div class="row"><label class="muted small" for="mstatus">Status</label><select id="mstatus" style="max-width:170px" data-job="${j.id}">${statuses.map(s => html`<option value="${s}" ${raw(s === j.status ? "selected" : "")}>${s}</option>`)}</select>
+      ${d.emails.some(e => e.status === "sending") ? html`<span class="tag st">⏳ an email is being sent…</span>`
+        : j.apply_emails.length ? html`<button class="btn" data-act="email" data-job="${j.id}">${hasDraft ? "✉️ Review email" : "✨ Write email"}</button>` : ""}
+      ${orig ? html`<a class="btn" href="${orig}" target="_blank" rel="noopener noreferrer">Open original post</a>` : ""}</div>
+    <div class="draftbox" data-draftbox="${j.id}"></div>
+    ${d.emails.filter(e => e.status !== "draft").length ? html`<h4>Emails</h4>${d.emails.filter(e => e.status !== "draft").map(e => html`<div class="card"><div class="row"><span class="tag ${e.status === "sent" ? "ok" : e.status === "failed" ? "flag" : ""}">${e.kind} · ${e.status}</span><span class="muted small">${e.to_addr} ${e.sent_at ? "· " + ago(e.sent_at) : ""}</span></div><b>${e.subject}</b><pre class="raw">${e.body}</pre></div>`)}` : ""}
+    ${d.replies.length ? html`<h4>Replies</h4>${d.replies.map(r => html`<div class="card"><span class="tag ${r.classification === "positive" ? "ok" : r.classification === "rejection" ? "flag" : ""}">${r.classification}</span> <b>${r.subject}</b> <span class="muted small">${r.from_addr} · ${ago(r.received_at)}</span><pre class="raw">${r.snippet}</pre></div>`)}` : ""}
+    <h4>Original post <span class="muted small">(${d.raw?.source || j.source}${d.raw?.channel ? " · " + d.raw.channel : ""})</span></h4><pre class="raw">${d.raw?.text || "(not available)"}</pre>
+  </div></div>`.s;
+  $("#modal [data-act=close]").focus({preventScroll: true});
 }
-function closeModal(){$("#modal").innerHTML=""}
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
-
-async function renderPipeline(m){
-  const jobs = await api("/api/jobs?view=pipeline&limit=500");
-  const applied = await api("/api/jobs?view=applied&limit=500");
-  const col=(title,list,cls)=>`<div><h4>${title} <span class="muted">(${list.length})</span></h4>${list.map(j=>`<div class="card" style="cursor:pointer;padding:10px 12px" onclick="showJob(${j.id})"><b>${esc(j.company)}</b><div class="small muted">${esc(j.role)}</div><div class="small">${j.last_sent?"sent "+ago(j.last_sent):""} ${j.reply_class?`<span class="tag ${cls}">${j.reply_class}</span>`:""}</div></div>`).join("")||'<div class="muted small">—</div>'}</div>`;
-  const by=s=>jobs.filter(j=>j.status===s);
-  m.innerHTML = `<div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
-    ${col("📨 Applied, waiting",applied,"")}${col("💬 Replied",by("replied"),"")}${col("🎉 Interview / offer",[...by("interview"),...by("offer")],"ok")}${col("❌ Rejected",by("rejected"),"flag")}</div>
-    <div class="row" style="margin-top:10px"><button class="btn" onclick="checkReplies(this)">↻ Check Gmail for replies</button><span class="muted small">Also runs automatically every day. Follow-ups are drafted after ${esc((await api('/api/settings')).settings.followup_after_days)} days of silence.</span></div>`;
+function closeModal(force = false){
+  const m = $("#modal"); if (!m.innerHTML) return false;
+  if (!force && $("[data-editor][data-dirty='1']", m) && !confirm("Close without saving your email edits?")) return true;
+  m.innerHTML = ""; return true;
 }
-async function checkReplies(btn){btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Checking';try{const r=await api("/api/replies/check",{method:"POST"});toast(r.error?r.error:`${r.new_replies??0} new replies · ${r.followups??0} follow-ups drafted`,!!r.error)}catch(e){toast(e.message,true)}render()}
+document.addEventListener("change", async ev => {
+  if (ev.target.id === "mstatus"){ await setStatus(+ev.target.dataset.job, ev.target.value, {keepModal: true}); }
+});
 
-function renderAdd(m){
-  m.innerHTML = `<div class="grid2">
-   <div class="card"><h3 style="margin-top:0">Paste posts</h3>
-    <p class="muted small">Copy job posts from LinkedIn, WhatsApp, anywhere. Paste one or many (separate with a line of <kbd>---</kbd>). Claude extracts, scores and drafts.</p>
-    <input type="text" id="pasteLabel" placeholder="Where from? e.g. LinkedIn feed, WA: Hyd Jobs" style="margin-bottom:8px">
-    <textarea id="pasteText" placeholder="We're hiring! Backend Engineer (0-2 yrs) at ... Send your resume to careers@..."></textarea>
-    <div class="row" style="margin-top:8px"><button class="btn primary" onclick="doPaste(this)">Add & process</button></div></div>
-   <div class="card"><h3 style="margin-top:0">WhatsApp export</h3>
-    <p class="muted small">Phone → open the group → ⋮ / group name → <b>Export chat</b> → <b>Without media</b> → save to Mac → drop the .txt/.zip here. Re-export anytime; already-seen messages are skipped.</p>
+async function setStatus(id, status, {keepModal = false} = {}){
+  try { await post(`/api/jobs/${id}/status`, {status}); } catch (e) { return toast(e.message, true); }
+  toast(status === "ignored" ? "Hidden. Find it under All jobs → Hidden" : status === "new" ? "Restored" : "Marked " + status);
+  const card = $(`#main [data-job="${id}"][data-sel]`);
+  const leaves = (S.tab === "today" && !["shortlisted", "drafted"].includes(status)) || (S.tab === "drafts" && ["ignored", "rejected"].includes(status));
+  if (card && leaves){ card.classList.add("gone"); setTimeout(() => card.remove(), 260); }
+  else if (!keepModal || S.tab !== "today") setTimeout(render, leaves ? 280 : 0);
+  refreshOverview();
+}
+
+/* ---------------------------------------------------------------- pipeline */
+async function renderPipeline(){
+  await refreshOverview();
+  const [jobs, applied] = await Promise.all([api("/api/jobs?view=pipeline&limit=500"), api("/api/jobs?view=applied&limit=500")]);
+  const col = (title, list, cls, hint) => html`<div><h4>${title} <span class="muted">(${list.length})</span></h4>${list.length ? list.map(j => html`<div class="card" style="cursor:pointer;padding:10px 12px" data-act="details" data-job="${j.id}" data-sel><b>${j.company || "Unknown"}</b><div class="small muted">${j.role}</div><div class="small">${j.last_sent ? "sent " + ago(j.last_sent) : "applied via link"} ${j.reply_class ? html`<span class="tag ${cls}">${j.reply_class}</span>` : ""}</div></div>`) : html`<div class="muted small">${hint}</div>`}</div>`;
+  const by = s => jobs.filter(j => j.status === s);
+  const fd = S.ov.followup_after_days ?? 5;
+  return html`<div class="cols">
+    ${col("📨 Applied, waiting", applied, "", "Applications you send show up here.")}
+    ${col("💬 Replied", by("replied"), "", "Replies are matched from Gmail automatically.")}
+    ${col("🎉 Interview / offer", [...by("interview"), ...by("offer")], "ok", "Positive replies land here.")}
+    ${col("❌ Rejected", by("rejected"), "flag", "—")}</div>
+    <div class="row" style="margin-top:12px"><button class="btn" data-act="checkreplies">↻ Check Gmail for replies</button>
+    <span class="muted small">Also runs with every daily run. Follow-ups are drafted after ${fd} days of silence.</span></div>`;
+}
+
+/* ---------------------------------------------------------------- add posts */
+function renderAdd(){
+  return html`<div class="grid2">
+   <div class="card"><h3>Paste posts</h3>
+    <p class="muted small">Copy job posts from LinkedIn, WhatsApp, anywhere. Paste one or many (separate posts with a line containing <kbd>---</kbd>). Claude extracts, scores and drafts emails.</p>
+    <input type="text" id="pasteLabel" placeholder="Where from? e.g. LinkedIn feed, WA: Hyd Jobs" style="margin-bottom:8px" maxlength="80">
+    <textarea id="pasteText" placeholder="We're hiring! Backend Engineer (0-2 yrs) at … Send your resume to careers@…"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" data-act="paste">Add & process</button><span class="muted small">⌘/Ctrl+Enter</span></div></div>
+   <div class="card"><h3>WhatsApp export</h3>
+    <p class="muted small">Phone → open the group → ⋮ (or the group name) → <b>Export chat</b> → <b>Without media</b> → AirDrop/save to your Mac → choose it here. Re-export anytime; messages already seen are skipped.</p>
     <input type="file" id="waFile" accept=".txt,.zip" multiple>
-    <div class="row" style="margin-top:8px"><button class="btn primary" onclick="uploadWA(this)">Upload & process</button></div>
-    <h3>LinkedIn</h3>
-    <p class="muted small">LinkedIn bans scrapers, so Apply Karo never touches your account. Two safe routes, both automatic:</p>
-    <ol class="small"><li>Turn on <b>Job alerts</b> for "Software Engineer", "AI Engineer" etc. (daily, email). Apply Karo reads those emails from Gmail every day.</li>
-    <li>For recruiters who post "send CV to xyz@": turn on the 🔔 bell on their profile so posts reach your email/notifications, or just copy the post into <b>Paste posts</b>.</li></ol>
+    <div class="row" style="margin-top:8px"><button class="btn primary" data-act="uploadwa">Upload & process</button></div>
+    <h3 style="margin-top:18px">LinkedIn</h3>
+    <p class="muted small">LinkedIn bans scrapers, so Apply Karo never touches your LinkedIn account. Two safe routes:</p>
+    <ol class="small"><li>Create <b>Job alerts</b> (daily, by email) for “Software Engineer”, “AI Engineer” etc. Apply Karo reads those emails from Gmail every run.</li>
+    <li>For recruiters who post “send CV to xyz@…”: ring the 🔔 bell on their profile, and paste their posts here.</li></ol>
    </div></div>`;
 }
-async function doPaste(btn){
-  const text=$("#pasteText").value; if(text.trim().length<20) return toast("Paste a full post",true);
-  btn.disabled=true;
-  try{const r=await api("/api/paste",{method:"POST",body:{text,label:$("#pasteLabel").value||"pasted"}});
-    toast(`Added ${r.items} post(s). Processing…`); $("#pasteText").value=""; pollRun();
-  }catch(e){toast(e.message,true)} btn.disabled=false;
-}
-async function uploadWA(btn){
-  const files=$("#waFile").files; if(!files.length) return toast("Choose the exported file",true);
-  btn.disabled=true;
-  try{for(const f of files){const fd=new FormData();fd.append("file",f);const r=await fetch("/api/upload/whatsapp",{method:"POST",body:fd});if(!r.ok)throw new Error((await r.json()).error)}
-    await api("/api/run",{method:"POST",body:{sources:["whatsapp"]}}); toast("Uploaded. Processing…"); pollRun();
-  }catch(e){toast(e.message,true)} btn.disabled=false;
+
+/* ---------------------------------------------------------------- insights */
+async function renderStats(){
+  const ov = await refreshOverview();
+  const a = ov.angles || [], s = ov.sources || [], d = ov.daily_sends || [];
+  const max = Math.max(1, ...d.map(x => x.n));
+  let last = null; try { last = ov.last_run ? JSON.parse(ov.last_run.stats || "{}") : null; } catch {}
+  return [statsRow(), html`<div class="grid2">
+   <div class="card"><h3>Which email angle gets replies</h3>
+    ${a.length ? html`<div class="tablewrap"><table><thead><tr><th>Angle</th><th>Sent</th><th>Replies</th><th>Positive</th><th>Rate</th></tr></thead><tbody>${a.map(x => html`<tr><td>${x.angle}</td><td>${x.sent}</td><td>${x.replies}</td><td>${x.positive}</td><td><b>${x.sent ? Math.round(100 * x.replies / x.sent) : 0}%</b></td></tr>`)}</tbody></table></div>
+    <p class="muted small">After ~2 weeks the best angle is clear. Tell the writer to favour it in Setup → Notes.</p>` : html`<p class="muted">Send a few applications and the reply rate per pitch angle shows up here.</p>`}</div>
+   <div class="card"><h3>Which source is worth it</h3>
+    ${s.length ? html`<div class="tablewrap"><table><thead><tr><th>Source</th><th>Jobs</th><th>Avg fit</th><th>Applied</th><th>Replies</th></tr></thead><tbody>${s.map(x => html`<tr><td>${x.source}</td><td>${x.jobs}</td><td>${x.avg_fit ?? "–"}</td><td>${x.applied}</td><td>${x.replies}</td></tr>`)}</tbody></table></div>` : html`<p class="muted">No jobs yet.</p>`}</div>
+   <div class="card"><h3>Emails sent, last 14 days</h3>
+    ${d.length ? html`<div class="bars">${d.map(x => html`<div title="${x.d}: ${x.n}" style="height:${Math.round(100 * x.n / max)}%"></div>`)}</div><div class="row small muted spread"><span>${d[0].d}</span><span>${d[d.length - 1].d}</span></div>` : html`<p class="muted">Nothing sent yet. 10 good applications a day beat 100 lazy ones.</p>`}</div>
+   <div class="card"><h3>Last run</h3>${ov.last_run ? html`<p class="small">${ago(ov.last_run.started_at)} (${ov.last_run.started_at} UTC)</p><pre class="log">${JSON.stringify(last, null, 1)}</pre>` : html`<p class="muted">Never run. Hit <b>Run now</b>.</p>`}</div>
+  </div>`];
 }
 
-async function renderStats(m){
-  await refreshOverview();
-  const a = ov.angles||[], s=ov.sources||[], d=ov.daily_sends||[];
-  const max = Math.max(1,...d.map(x=>x.n));
-  m.innerHTML = statsRow()+`<div class="grid2">
-   <div class="card"><h3 style="margin-top:0">What email angle works</h3>
-    ${a.length?`<table><tr><th>Angle</th><th>Sent</th><th>Replies</th><th>Positive</th><th>Rate</th></tr>${a.map(x=>`<tr><td>${esc(x.angle)}</td><td>${x.sent}</td><td>${x.replies}</td><td>${x.positive}</td><td><b>${x.sent?Math.round(100*x.replies/x.sent):0}%</b></td></tr>`).join("")}</table>
-    <p class="muted small">After ~2 weeks, the angle with the best reply rate wins. Tell the drafter to favour it via Setup → Notes.</p>`:`<p class="muted">Send a few applications and the reply rate per pitch angle shows up here.</p>`}</div>
-   <div class="card"><h3 style="margin-top:0">Which source is worth it</h3>
-    ${s.length?`<table><tr><th>Source</th><th>Jobs</th><th>Avg fit</th><th>Applied</th><th>Replies</th></tr>${s.map(x=>`<tr><td>${esc(x.source)}</td><td>${x.jobs}</td><td>${x.avg_fit??"–"}</td><td>${x.applied}</td><td>${x.replies}</td></tr>`).join("")}</table>`:`<p class="muted">No data yet.</p>`}</div>
-   <div class="card"><h3 style="margin-top:0">Applications sent, last 14 days</h3>
-    ${d.length?`<div class="bars">${d.map(x=>`<div title="${x.d}: ${x.n}" style="height:${100*x.n/max}%"></div>`).join("")}</div><div class="row small muted" style="justify-content:space-between"><span>${d[0].d}</span><span>${d[d.length-1].d}</span></div>`:`<p class="muted">Nothing sent yet. 10 good applications a day beats 100 lazy ones.</p>`}</div>
-   <div class="card"><h3 style="margin-top:0">Last run</h3>${ov.last_run?`<p class="small">${esc(ov.last_run.started_at)} UTC</p><pre class="log">${esc(JSON.stringify(JSON.parse(ov.last_run.stats||"{}"),null,1))}</pre>`:"<p class='muted'>Never run.</p>"}</div>
+/* ---------------------------------------------------------------- settings */
+let chatState = null;
+function restoreChats(){ if (chatState) renderChips(chatState.all, chatState.on); }
+function renderChips(all, on){
+  const box = $("#tgList"); if (!box) return;
+  box.innerHTML = all.length ? all.map(c => html`<button class="chip ${on.has(String(c.id)) ? "on" : ""}" data-act="chip" data-id="${c.id}" data-title="${c.title}" aria-pressed="${on.has(String(c.id)) ? "true" : "false"}">${c.title}</button>`.s).join("")
+    : '<span class="muted small">None yet. Run <code>uv run applykaro telegram-login</code>, or press “Show all my groups”.</span>';
+}
+async function renderSettings(){
+  const d = await api("/api/settings"); const s = d.settings, p = d.profile;
+  chatState = {all: s.telegram_chats || [], on: new Set((s.telegram_chats || []).map(c => String(c.id)))};
+  const opt = (list, cur) => [...new Set([...list, cur])].map(x => html`<option value="${x}" ${raw(x === cur ? "selected" : "")}>${x}</option>`);
+  return html`<div class="grid2">
+   <div class="card"><h3>Health check</h3>
+     ${d.doctor.map(c => html`<div class="check"><span class="dot ${c.ok ? "ok" : "no"}"></span><b style="min-width:120px">${c.name}</b><span class="muted small">${c.detail}</span></div>`)}
+     <p class="small muted">One-time terminal setup (run inside the project folder):<br><code>uv run applykaro telegram-login</code><br><code>uv run applykaro gmail-setup</code><br><code>uv run applykaro install-schedule</code></p></div>
+   <div class="card"><h3>Your profile</h3>
+     ${p ? html`<b>${p.name}</b><div class="muted small">${p.headline}</div><div class="meta">${(p.core_skills || []).map(x => html`<span class="tag">${x}</span>`)}</div>
+       <b class="small">Proof points used in emails</b><ul class="why small">${(p.proof_points || []).map(x => html`<li>${x.point}</li>`)}</ul>` : html`<p class="muted">No profile yet. Upload your resume below (a text PDF, not a scan).</p>`}
+     <label class="lbl" for="resumeFile">Upload / replace resume (PDF, max 10 MB)</label><input type="file" id="resumeFile" accept=".pdf,application/pdf">
+     <div class="row" style="margin-top:6px"><button class="btn" data-act="uploadresume">Upload & rebuild profile</button></div>
+     <label class="lbl" for="notes">Notes for the email writer (notice period, what to stress, angle that works)</label>
+     <textarea id="notes" style="min-height:80px" maxlength="4000" placeholder="e.g. Notice period 30 days. Highlight payouts work for fintech roles.">${p?._manual_notes || ""}</textarea>
+     <button class="btn" style="margin-top:6px" data-act="savenotes">Save notes</button></div>
+   <div class="card"><h3>What you're looking for</h3>
+     <label class="lbl" for="roles">Target roles (comma separated)</label><textarea id="roles" style="min-height:70px">${(s.target_roles || []).join(", ")}</textarea>
+     <label class="lbl" for="locs">Preferred locations</label><input type="text" id="locs" value="${(s.preferred_locations || []).join(", ")}">
+     <div class="row"><div class="grow"><label class="lbl" for="maxexp">Max years asked</label><input type="number" min="0" max="40" id="maxexp" value="${s.max_experience_years}"></div>
+       <div class="grow"><label class="lbl" for="topn">Top N per day</label><input type="number" min="1" max="50" id="topn" value="${s.daily_top_n}"></div>
+       <div class="grow"><label class="lbl" for="fu">Follow up after (days)</label><input type="number" min="1" max="60" id="fu" value="${s.followup_after_days}"></div></div>
+     <div class="row"><div class="grow"><label class="lbl" for="mf">Fast model (sorting)</label><select id="mf">${opt(["haiku", "sonnet"], s.model_fast)}</select></div>
+       <div class="grow"><label class="lbl" for="ms">Smart model (emails)</label><select id="ms">${opt(["opus", "sonnet", "fable"], s.model_smart)}</select></div></div>
+     <button class="btn primary" style="margin-top:10px" data-act="saveprefs">Save</button></div>
+   <div class="card"><h3>Telegram chats watched</h3>
+     <div id="tgList" class="chips"></div>
+     <div class="row" style="margin-top:8px"><button class="btn sm" data-act="loadchats">Show all my groups/channels</button><button class="btn sm primary" data-act="savechats">Save selection</button></div></div>
   </div>`;
 }
 
-async function renderSettings(m){
-  const d = await api("/api/settings"); const s=d.settings; const p=d.profile;
-  m.innerHTML = `<div class="grid2">
-   <div class="card"><h3 style="margin-top:0">Health check</h3>
-     ${d.doctor.map(c=>`<div class="check"><span class="dot ${c.ok?"ok":"no"}"></span><b style="min-width:130px">${esc(c.name)}</b><span class="muted small">${esc(c.detail)}</span></div>`).join("")}
-     <p class="small muted">Terminal setup commands (run inside the project folder):<br><code>uv run applykaro telegram-login</code><br><code>uv run applykaro gmail-setup</code><br><code>uv run applykaro install-schedule</code></p></div>
-   <div class="card"><h3 style="margin-top:0">Your profile</h3>
-     ${p?`<b>${esc(p.name)}</b><div class="muted small">${esc(p.headline)}</div><div class="meta">${(p.core_skills||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div>
-       <b class="small">Proof points used in emails</b><ul class="why small">${(p.proof_points||[]).map(x=>`<li>${esc(x.point)}</li>`).join("")}</ul>`:`<p class="muted">No profile yet.</p>`}
-     <label class="small muted">Upload / replace resume (PDF)</label><input type="file" id="resumeFile" accept=".pdf">
-     <div class="row" style="margin-top:6px"><button class="btn" onclick="uploadResume(this)">Upload & rebuild profile</button></div>
-     <label class="small muted" style="display:block;margin-top:10px">Notes for the email writer (notice period, things to stress, angle that works)</label>
-     <textarea id="notes" style="min-height:80px" placeholder="e.g. Notice period 30 days. Prefer to highlight payouts work for fintech.">${esc(p?._manual_notes||"")}</textarea>
-     <button class="btn" style="margin-top:6px" onclick="saveNotes()">Save notes</button></div>
-   <div class="card"><h3 style="margin-top:0">What you're looking for</h3>
-     <label class="small muted">Target roles (comma separated)</label><textarea id="roles" style="min-height:70px">${esc(s.target_roles.join(", "))}</textarea>
-     <label class="small muted">Preferred locations</label><input type="text" id="locs" value="${esc(s.preferred_locations.join(", "))}">
-     <div class="row"><div style="flex:1"><label class="small muted">Your max years asked</label><input type="number" id="maxexp" value="${s.max_experience_years}"></div>
-       <div style="flex:1"><label class="small muted">Top N per day</label><input type="number" id="topn" value="${s.daily_top_n}"></div>
-       <div style="flex:1"><label class="small muted">Follow up after (days)</label><input type="number" id="fu" value="${s.followup_after_days}"></div></div>
-     <div class="row"><div style="flex:1"><label class="small muted">Fast model (sorting)</label><select id="mf">${["haiku","sonnet"].map(x=>`<option ${x===s.model_fast?"selected":""}>${x}</option>`).join("")}</select></div>
-       <div style="flex:1"><label class="small muted">Smart model (emails)</label><select id="ms">${["opus","sonnet","fable"].map(x=>`<option ${x===s.model_smart?"selected":""}>${x}</option>`).join("")}</select></div></div>
-     <button class="btn primary" style="margin-top:10px" onclick="savePrefs()">Save</button></div>
-   <div class="card"><h3 style="margin-top:0">Telegram chats watched</h3>
-     <div id="tgList" class="chips">${(s.telegram_chats||[]).map(c=>`<span class="chip on" data-id="${c.id}" data-title="${esc(c.title)}" onclick="this.classList.toggle('on')">${esc(c.title)}</span>`).join("")||'<span class="muted small">None yet. Run telegram-login.</span>'}</div>
-     <div class="row" style="margin-top:8px"><button class="btn sm" onclick="loadAllChats(this)">Show all my groups/channels</button><button class="btn sm primary" onclick="saveChats()">Save selection</button></div></div>
-  </div>`;
-}
-async function uploadResume(btn){const f=$("#resumeFile").files[0];if(!f)return toast("Choose a PDF",true);btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Reading resume…';
-  try{const fd=new FormData();fd.append("file",f);const r=await fetch("/api/upload/resume",{method:"POST",body:fd});const d=await r.json();if(!r.ok)throw new Error(d.error||d.detail);toast("Profile rebuilt");render()}catch(e){toast(e.message,true);btn.disabled=false}}
-async function saveNotes(){await api("/api/profile/notes",{method:"POST",body:{notes:$("#notes").value}});toast("Saved")}
-async function savePrefs(){const split=v=>v.split(",").map(x=>x.trim()).filter(Boolean);
-  await api("/api/settings",{method:"POST",body:{target_roles:split($("#roles").value),preferred_locations:split($("#locs").value),
-    max_experience_years:+$("#maxexp").value,daily_top_n:+$("#topn").value,followup_after_days:+$("#fu").value,model_fast:$("#mf").value,model_smart:$("#ms").value}});toast("Saved")}
-async function loadAllChats(btn){btn.disabled=true;btn.innerHTML='<span class="spinner"></span>';
-  try{const all=await api("/api/telegram/chats");const on=new Set([...document.querySelectorAll("#tgList .chip.on")].map(c=>c.dataset.id));
-    $("#tgList").innerHTML=all.map(c=>`<span class="chip ${on.has(String(c.id))?"on":""}" data-id="${c.id}" data-title="${esc(c.title)}" onclick="this.classList.toggle('on')">${esc(c.title)}</span>`).join("")}catch(e){toast(e.message,true)}btn.disabled=false;btn.textContent="Show all my groups/channels"}
-async function saveChats(){const chats=[...document.querySelectorAll("#tgList .chip.on")].map(c=>({id:+c.dataset.id,title:c.dataset.title}));
-  await api("/api/settings",{method:"POST",body:{telegram_chats:chats}});toast(`Watching ${chats.length} chats`)}
-
+/* ---------------------------------------------------------------- run panel */
 async function runNow(){
-  try{await api("/api/run",{method:"POST",body:{}});toast("Run started");pollRun()}catch(e){toast(e.message,true)}
+  try {
+    const r = await post("/api/run", {});
+    toast(r.started ? "Run started" : (r.message || "Already running"));
+    pollRun();
+  } catch (e) { toast(e.message, true); }
 }
-let polling=false;
 async function pollRun(){
-  if(polling) return; polling=true; setRunBtn(true);
-  const box=document.createElement("div");box.className="card";box.innerHTML='<b>Running…</b><pre class="log" id="runlog"></pre>';$("#main").prepend(box);
-  while(true){
-    await new Promise(r=>setTimeout(r,1500));
-    let st; try{st=await api("/api/run")}catch{continue}
-    const l=$("#runlog"); if(l){l.textContent=st.log.join("\n");l.scrollTop=l.scrollHeight}
-    if(!st.running) break;
+  if (S.polling) return; S.polling = true; setRunBtn(true);
+  const panel = $("#runPanel"); panel.hidden = false;
+  panel.innerHTML = '<div class="card" style="margin:0"><div class="row"><span class="spinner"></span><b>Running…</b><span class="muted small grow">You can keep working; the list refreshes when it finishes.</span><button class="btn sm ghost" data-act="togglelog">Log</button></div><pre class="log" id="runlog" hidden></pre></div>';
+  let st = null, misses = 0;
+  while (true){
+    try { st = await api("/api/run"); misses = 0; } catch { if (++misses > 20) break; }
+    const l = $("#runlog"); if (l && st){ l.textContent = st.log.join("\n"); l.scrollTop = l.scrollHeight; }
+    if (st && !st.running) break;
+    await new Promise(r => setTimeout(r, 1500));
   }
-  polling=false; await refreshOverview(); toast("Run finished"); render();
+  S.polling = false; setRunBtn(false);
+  const errs = st?.last ? Object.entries(st.last).filter(([, v]) => v && typeof v === "object" && v.error).map(([k]) => k) : [];
+  panel.innerHTML = html`<div class="card banner ${errs.length ? "warn" : ""}" style="margin:0"><b>${errs.length ? "Run finished with problems" : "Run finished ✓"}</b>
+    <span class="muted small grow">${errs.length ? "Problems in: " + errs.join(", ") + " (open the log)" : ""}</span>
+    ${S.tab !== "today" ? html`<button class="btn sm" data-act="tab" data-tab="today">See today's shortlist →</button>` : ""}
+    <button class="btn sm ghost" data-act="togglelog">Log</button><button class="btn sm ghost" data-act="hidepanel" aria-label="Dismiss">✕</button>
+    <pre class="log" id="runlog" hidden style="flex-basis:100%">${(st?.log || []).join("\n")}</pre></div>`.s;
+  await refreshOverview();
+  if (busyEditing()) toast("Run finished. Your new results show up when you switch tabs.");
+  else render();
 }
 
-(async()=>{await refreshOverview();render();if(ov.running)pollRun()})();
+/* ---------------------------------------------------------------- actions (event delegation) */
+const ACTS = {
+  tab: el => go(el.dataset.tab),
+  reload: () => render(),
+  run: () => runNow(),
+  details: el => showJob(+el.dataset.job),
+  close: () => closeModal(),
+  modalbg: (el, ev) => { if (ev.target === el) closeModal(); },
+  email: el => { const root = el.closest(".modal") || el.closest("[data-sel]"); openDraft($(`[data-draftbox="${el.dataset.job}"]`, root), +el.dataset.job); },
+  rewrite: el => { const ed = el.closest("[data-editor]"); if (ed?.dataset.dirty === "1" && !confirm("Replace your edited draft with a fresh one?")) return;
+    const box = el.closest("[data-draftbox]");
+    if (box) openDraft(box, +el.dataset.job, true);
+    else { const wrap = document.createElement("div"); ed.replaceWith(wrap); wrap.dataset.draftbox = el.dataset.job; openDraft(wrap, +el.dataset.job, true).then(() => refreshOverview()); } },
+  send: el => sendFrom(el.closest("[data-editor]")),
+  save: async el => { const ed = el.closest("[data-editor]");
+    try { await post(`/api/emails/${el.dataset.id}`, editorVals(ed)); ed.dataset.dirty = ""; toast("Saved"); } catch (e) { toast(e.message, true); } },
+  discard: async el => { if (!confirm("Discard this draft?")) return;
+    try { await post(`/api/emails/${el.dataset.id}/discard`); toast("Discarded"); const ed = el.closest("[data-editor]"); ed.dataset.dirty = "";
+      const box = el.closest("[data-draftbox]"); if (box){ box.innerHTML = ""; box.dataset.open = ""; } else render(); refreshOverview(); } catch (e) { toast(e.message, true); } },
+  status: el => setStatus(+el.dataset.job, el.dataset.status),
+  applylink: el => { const card = el.closest("[data-sel]"); const ask = card && $(".askbox", card); if (!ask) return;
+    ask.innerHTML = html`<div class="inline-ask"><span>Applied on that page?</span><button class="btn sm primary" data-act="status" data-status="applied" data-job="${el.dataset.job}">✓ Mark applied</button><button class="btn sm ghost" data-act="dismissask">Not yet</button></div>`.s; },
+  dismissask: el => el.closest(".askbox").innerHTML = "",
+  jobsview: el => { store.set("jobsView", el.dataset.view); render(); },
+  clearq: () => { store.set("jobsQ", ""); render(); },
+  checkreplies: async el => { el.disabled = true; el.innerHTML = '<span class="spinner"></span> Checking';
+    try { const r = await post("/api/replies/check"); toast(r.error ? r.error : `${r.new_replies ?? 0} new replies · ${r.followups ?? 0} follow-ups drafted`, !!r.error); } catch (e) { toast(e.message, true); }
+    refreshOverview(); render(); },
+  paste: async el => { const text = $("#pasteText").value; if (text.trim().length < 20) return toast("Paste at least one full job post", true);
+    el.disabled = true;
+    try { const r = await post("/api/paste", {text, label: $("#pasteLabel").value || "pasted"});
+      $("#pasteText").value = "";
+      const msg = `Added ${plural(r.new, "new post")}` + (r.dup ? ` (${r.dup} already seen)` : "") + (r.items > r.new + r.dup ? ` · ${r.items - r.new - r.dup} skipped` : "");
+      toast(msg + (r.processing ? ". Processing…" : r.queued ? ". Queued after the current run." : ""));
+      if (r.processing || r.queued) pollRun();
+    } catch (e) { toast(e.message, true); }
+    el.disabled = false; },
+  uploadwa: async el => { const files = $("#waFile").files; if (!files.length) return toast("Choose the exported .txt or .zip first", true);
+    el.disabled = true; el.innerHTML = '<span class="spinner"></span> Uploading';
+    try { for (const f of files){ const fd = new FormData(); fd.append("file", f); await api("/api/upload/whatsapp", {method: "POST", body: fd}); }
+      const r = await post("/api/run", {sources: ["whatsapp"]}); toast(r.started ? "Uploaded. Processing…" : "Uploaded. A run is already going; it will be picked up next run."); pollRun();
+    } catch (e) { toast(e.message, true); }
+    el.disabled = false; el.textContent = "Upload & process"; },
+  uploadresume: async el => { const f = $("#resumeFile").files[0]; if (!f) return toast("Choose your resume PDF first", true);
+    el.disabled = true; el.innerHTML = '<span class="spinner"></span> Reading resume (≈30s)…';
+    try { const fd = new FormData(); fd.append("file", f); await api("/api/upload/resume", {method: "POST", body: fd}); toast("Profile rebuilt"); render(); }
+    catch (e) { toast(e.message, true); el.disabled = false; el.textContent = "Upload & rebuild profile"; } },
+  savenotes: async () => { try { await post("/api/profile/notes", {notes: $("#notes").value}); toast("Saved"); } catch (e) { toast(e.message, true); } },
+  saveprefs: async () => { const split = v => v.split(",").map(x => x.trim()).filter(Boolean);
+    try { await post("/api/settings", {target_roles: split($("#roles").value), preferred_locations: split($("#locs").value),
+      max_experience_years: +$("#maxexp").value, daily_top_n: +$("#topn").value, followup_after_days: +$("#fu").value,
+      model_fast: $("#mf").value, model_smart: $("#ms").value}); toast("Saved"); refreshOverview(); } catch (e) { toast(e.message, true); } },
+  chip: el => { el.classList.toggle("on"); el.setAttribute("aria-pressed", el.classList.contains("on")); const id = el.dataset.id;
+    if (chatState){ el.classList.contains("on") ? chatState.on.add(id) : chatState.on.delete(id); } },
+  loadchats: async el => { el.disabled = true; el.innerHTML = '<span class="spinner"></span> Loading';
+    try { const all = await api("/api/telegram/chats"); const known = new Map(chatState.all.map(c => [String(c.id), c]));
+      all.forEach(c => known.set(String(c.id), c)); chatState.all = [...known.values()]; renderChips(chatState.all, chatState.on); }
+    catch (e) { toast(e.message, true); }
+    el.disabled = false; el.textContent = "Show all my groups/channels"; },
+  savechats: async () => { const chats = $$("#tgList .chip.on").map(c => ({id: Number(c.dataset.id), title: c.dataset.title}));
+    try { await post("/api/settings", {telegram_chats: chats}); toast(`Watching ${plural(chats.length, "chat")}`); } catch (e) { toast(e.message, true); } },
+  togglelog: () => { const l = $("#runlog"); if (l){ l.hidden = !l.hidden; l.scrollTop = l.scrollHeight; } },
+  hidepanel: () => { const p = $("#runPanel"); p.hidden = true; p.innerHTML = ""; },
+  help: () => showHelp(),
+};
+document.addEventListener("click", ev => {
+  const el = ev.target.closest("[data-act]"); if (!el) return;
+  const act = el.dataset.act;
+  if (act === "details" && ev.target.closest("a,button:not([data-act=details]),input,textarea,select")) return;
+  if (el.tagName === "A" && el.getAttribute("href") === "#") ev.preventDefault();
+  const sel = el.closest("#main [data-sel]"); if (sel){ const i = $$("#main [data-sel]").indexOf(sel); if (i >= 0) select(i, false); }
+  ACTS[act]?.(el, ev);
+});
+// internal hash links (<a href="#settings">) switch tabs
+document.addEventListener("click", ev => { const a = ev.target.closest('a[href^="#"]'); if (a && a.getAttribute("href").length > 1 && !a.dataset.act){ ev.preventDefault(); go(a.getAttribute("href").slice(1)); } });
+
+/* ---------------------------------------------------------------- keyboard */
+function select(i, scroll = true){
+  const items = $$("#main [data-sel]"); if (!items.length){ S.sel = -1; return; }
+  i = Math.max(0, Math.min(items.length - 1, i));
+  items.forEach(x => x.classList.remove("sel")); items[i].classList.add("sel"); S.sel = i;
+  if (scroll) items[i].scrollIntoView({block: "nearest", behavior: "smooth"});
+}
+const current = () => $("#modal [data-sel]") || $$("#main [data-sel]")[S.sel];
+function showHelp(){
+  const rows = [["j / k", "next / previous job"], ["e", "open or close the email"], ["s", "send the open email (asks first)"],
+    ["o", "open the apply link"], ["x", "hide job (not for me)"], ["a", "mark applied"], ["Enter", "job details"],
+    ["/", "search all jobs"], ["r", "run now"], ["1-7", "switch tabs"], ["⌘/Ctrl+Enter", "send while editing"], ["Esc", "close / leave a text box"]];
+  $("#modal").innerHTML = html`<div class="modal-bg" data-act="modalbg"><div class="modal" style="max-width:420px" role="dialog" aria-label="Keyboard shortcuts">
+    <div class="row spread"><h3 style="margin:0">Keyboard shortcuts</h3><button class="btn ghost" data-act="close" aria-label="Close">✕</button></div>
+    <table class="kbdhelp">${rows.map(([k, d]) => html`<tr><td><kbd>${k}</kbd></td><td>${d}</td></tr>`)}</table></div></div>`.s;
+}
+document.addEventListener("keydown", ev => {
+  const t = ev.target;
+  if (ev.key === "Escape"){
+    if (typing(t)){ t.blur(); return; }
+    closeModal(); return;
+  }
+  if (typing(t)){
+    if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)){
+      const ed = t.closest("[data-editor]"); if (ed){ ev.preventDefault(); sendFrom(ed); return; }
+      if (t.id === "pasteText"){ ev.preventDefault(); $("[data-act=paste]").click(); return; }
+    }
+    if (t.id === "q" && ev.key === "Enter"){ store.set("jobsQ", t.value.trim()); render(); }
+    return;
+  }
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const k = ev.key, cur = current();
+  const job = cur?.dataset.job;
+  const modalOpen = !!$("#modal").innerHTML;
+  if (k === "?"){ showHelp(); return; }
+  if (/^[1-7]$/.test(k) && !modalOpen){ go(TAB_KEYS[+k - 1]); return; }
+  if (k === "/"){ ev.preventDefault(); if (S.tab !== "jobs"){ go("jobs"); setTimeout(() => $("#q")?.focus(), 150); } else $("#q")?.focus(); return; }
+  if (k === "r" && !modalOpen){ if (!$("#runBtn").disabled) runNow(); return; }
+  if (!modalOpen && (k === "j" || k === "k")){ select(k === "j" ? S.sel + 1 : Math.max(0, S.sel - 1)); return; }
+  if (!cur) return;
+  if (k === "Enter" && job && !modalOpen){ showJob(+job); return; }
+  if (k === "e"){
+    const ed = $("[data-editor]", cur);
+    if (ed && !$("[data-draftbox]", cur)){ $("textarea", ed)?.focus(); return; }   // drafts tab: editor is always open
+    const btn = $("[data-act=email]", cur); if (btn){ btn.click(); return; }
+    if (job) toast("No email address in this post; use the apply link (o)", true);
+    return;
+  }
+  if (k === "s"){ const ed = $("[data-editor]", cur); if (ed) sendFrom(ed); else toast("Open the email first (e)", true); return; }
+  if (k === "o"){ const a = $("a[data-act=applylink]", cur) || $("a.tag[href]", cur); if (a){ a.click(); } else toast("No apply link for this job", true); return; }
+  if (k === "x" && job){ if (modalOpen) closeModal(); setStatus(+job, "ignored"); return; }
+  if (k === "a" && job){ if (modalOpen) closeModal(); setStatus(+job, "applied"); return; }
+});
+
+/* ---------------------------------------------------------------- boot */
+(async () => { await refreshOverview(); history.replaceState(null, "", "#" + S.tab); render(); })();
 </script>
 </body>
 </html>

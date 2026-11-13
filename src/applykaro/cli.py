@@ -18,7 +18,9 @@ def main(argv: list[str] | None = None) -> None:
     serve = sub.add_parser("serve", help="Start the dashboard")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--open", action="store_true")
-    sub.add_parser("install-schedule", help="Run daily at 21:15 automatically (macOS launchd)")
+    sch = sub.add_parser("install-schedule", help="Run daily at 21:15 automatically (macOS launchd)")
+    sch.add_argument("--time", default="21:15", help="HH:MM, 24h (default 21:15)")
+    sch.add_argument("--dry-run", metavar="PLIST", help="Only write the plist to this path; do not load it")
     sub.add_parser("uninstall-schedule", help="Remove the daily schedule")
     sub.add_parser("doctor", help="Check what is configured and working")
     args = p.parse_args(argv)
@@ -32,7 +34,9 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "run":
         from . import pipeline
         srcs = [s.strip() for s in args.sources.split(",") if s.strip()] or None
-        pipeline.run_daily(sources=srcs, draft=not args.no_draft)
+        stats = pipeline.run_daily(sources=srcs, draft=not args.no_draft)
+        if stats.get("error"):
+            sys.exit(2)
     elif args.cmd == "profile":
         from . import profile
         prof = profile.build_profile(force=True)
@@ -44,8 +48,17 @@ def main(argv: list[str] | None = None) -> None:
         from .web import serve
         serve(port=args.port, open_browser=args.open)
     elif args.cmd == "install-schedule":
+        from pathlib import Path
+
         from . import schedule
-        schedule.install()
+        try:
+            hh, mm = (int(x) for x in args.time.split(":"))
+        except ValueError:
+            raise SystemExit("--time must look like 21:15")
+        if args.dry_run:
+            schedule.install(hh, mm, plist_path=Path(args.dry_run), load=False)
+        else:
+            schedule.install(hh, mm)
     elif args.cmd == "uninstall-schedule":
         from . import schedule
         schedule.uninstall()

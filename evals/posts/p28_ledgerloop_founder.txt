@@ -1,0 +1,6 @@
+We're a 6-person team building AI agents for Indian CA firms (YC W26). Hiring our first backend engineer.
+
+You: 1-3 yrs, Python, shipped LLM features to real users, can own infra. Bonus if you've touched payments or reconciliation.
+Us: ₹18-28L + ESOPs, Bengaluru (HSR), in-office 5 days.
+
+No recruiters. Email me (Arjun, co-founder) at arjun@ledgerloop.ai with your GitHub and 3 lines on the hardest thing you've built. No cover letters please.

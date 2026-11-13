@@ -1,0 +1,17 @@
+We're hiring! 🚀
+
+At Decentro, we're looking for a Backend Engineer (SDE-2) to join our Payments Infra team.
+
+What you'll do:
+• Design and scale APIs that move money for 100+ fintechs
+• Own services end-to-end on AWS
+
+What we're looking for:
+• 2-5 years of backend experience (Java/Go/Python)
+• Experience with payments/UPI is a big plus
+
+📍 Bengaluru | Hybrid
+
+DM me or send your CV to priya.sharma@decentro.tech with subject "SDE2 - Payments - <Your Name>"
+
+#hiring #backend #fintech #bangalorejobs

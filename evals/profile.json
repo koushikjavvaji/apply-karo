@@ -1,0 +1,8 @@
+{"name":"Test Candidate","email":"test@example.org","phone":"+91 90000 00000","linkedin":"linkedin.com/in/testcandidate","github":"github.com/testcandidate",
+"headline":"Backend engineer, 1.5 yrs, fintech payouts","total_experience_years":1.5,"current_role":"Software Engineer","current_company":"Pine Labs",
+"education":"B.Tech CSE","graduation_year":2024,"location":"Bangalore",
+"core_skills":["Java","Spring Boot","Python","PostgreSQL","Kafka","Redis","AWS","Docker","LLM apps","FastAPI"],
+"domains":["fintech","payments","GenAI"],
+"proof_points":[{"point":"Built a payout service at Pine Labs handling 2M+ transactions/month with 99.95% uptime","tags":["backend","payments","scale","java"]},
+{"point":"Cut payout reconciliation time from 6h to 40min using Kafka streaming","tags":["backend","kafka","payments"]},
+{"point":"Built a RAG chatbot over internal docs with FastAPI + Claude, used by 200 employees","tags":["ai","llm","python"]}]}

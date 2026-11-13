@@ -1,0 +1,23 @@
+We're hiring at Zepto! 🛒⚡
+
+Role: Software Engineer - Backend (SDE-1), Payments & Wallet team
+Location: Mumbai (onsite)
+
+About the team: The Payments team builds the systems that process every rupee that flows through Zepto: checkout, wallets, refunds, settlements with partners, and reconciliation. We handle millions of orders a day and every millisecond matters.
+
+What you will do:
+- Build and own high-throughput services in Java/Kotlin and Go
+- Design idempotent APIs for refunds and settlements
+- Work with Kafka, Postgres, Redis at scale
+- Partner with finance for reconciliation and audits
+
+What we look for:
+- 1-3 years of backend experience
+- Strong CS fundamentals and a bias for ownership
+- Payments or fintech experience is a big plus
+
+How to apply: please apply only through the careers page: https://www.zeptonow.com/careers/sde1-payments-wallet-1123 (we review every application there).
+
+I'm the hiring manager for this team, happy to answer questions about the role in comments. For partnership enquiries (not hiring), write to partnerships@zeptonow.com.
+
+#hiring #zepto #payments #backend

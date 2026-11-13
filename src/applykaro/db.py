@@ -123,16 +123,25 @@ def now() -> str:
 
 
 def jl(v) -> str:
+    """JSON-encode a list column. A bare string (LLM said "Java, Spring" instead of a list) becomes [str]."""
+    if isinstance(v, str):
+        v = [v] if v.strip() else []
+    elif isinstance(v, (tuple, set)):
+        v = list(v)
     return json.dumps(v or [], ensure_ascii=False)
 
 
 def pj(v, default=None):
-    if v is None or v == "":
-        return default if default is not None else []
+    fallback = default if default is not None else []
+    if isinstance(v, (list, dict)):
+        return v  # already decoded
+    if v is None or v == "" or isinstance(v, bytes) and not v:
+        return fallback
     try:
-        return json.loads(v)
-    except (json.JSONDecodeError, TypeError):
-        return default if default is not None else []
+        out = json.loads(v)
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return fallback
+    return fallback if out is None else out
 
 
 def kv_get(key: str, default: str = "") -> str:

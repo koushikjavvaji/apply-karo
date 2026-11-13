@@ -1,0 +1,5 @@
+Hiring: Junior Python Developer (FastAPI) at Simpl
+Experience: 6 months - 2 years
+Location: Bangalore (WFO 4 days)
+Must know: Python, FastAPI/Flask, SQL, REST APIs. Fintech/BNPL exposure is a plus.
+Send your resume to: Talent.Acquisition@GetSimpl.COM

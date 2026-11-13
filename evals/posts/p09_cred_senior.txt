@@ -1,0 +1,5 @@
+Hiring: Senior Backend Engineer @ CRED 
+Exp: 5-8 years
+Stack: Java/Kotlin, Spring, distributed systems at scale
+Location: Bangalore
+Send resumes to tech-hiring@cred.club
