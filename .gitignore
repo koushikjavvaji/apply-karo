@@ -1,0 +1,11 @@
+.env
+data/
+inbox/
+logs/
+resume*.pdf
+*.session
+*.session-journal
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
