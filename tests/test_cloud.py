@@ -181,7 +181,7 @@ def test_free_backend_parses_json_and_falls_back_to_gemini(cloud, monkeypatch):
     out = llm.ask_json("sys", "p", {"type": "object", "required": ["ok"]}, model="sonnet")
     assert out == {"ok": True}
     assert seen[0][0] == "api.groq.com" and seen[1][0] == "generativelanguage.googleapis.com"
-    assert seen[0][1] == "openai/gpt-oss-120b" and seen[1][1] == "gemini-flash-latest"
+    assert seen[0][1] == "qwen/qwen3.8-27b" and seen[1][1] == "gemini-flash-latest"  # writing = smart tier
 
 
 def test_free_mode_is_sequential_small_batches_and_lazy_kits(cloud, monkeypatch):
