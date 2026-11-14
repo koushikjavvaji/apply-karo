@@ -9,6 +9,7 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="applykaro", description="Apply Karo: a job closer, not a job finder.")
     sub = p.add_subparsers(dest="cmd")
     sub.add_parser("telegram-login", help="One-time Telegram login + auto-detect job groups")
+    sub.add_parser("telegram-cloud-session", help="Create a separate Telegram login for the Vercel version")
     sub.add_parser("gmail-setup", help="Store your Gmail address + app password in .env and test it")
     run = sub.add_parser("run", help="Run the daily pipeline now (collect, extract, score, draft)")
     run.add_argument("--no-draft", action="store_true", help="Skip drafting emails")
@@ -25,11 +26,15 @@ def main(argv: list[str] | None = None) -> None:
                      help="Also keep the dashboard running in the background from login (so the 📥 bookmark always works)")
     sub.add_parser("uninstall-schedule", help="Remove the daily schedule")
     sub.add_parser("doctor", help="Check what is configured and working")
+    sub.add_parser("cloud-push", help="Copy local jobs/settings/profile/resume into the cloud DB (TURSO_* env)")
     args = p.parse_args(argv)
 
     if args.cmd == "telegram-login":
         from .sources import telegram
         telegram.login()
+    elif args.cmd == "telegram-cloud-session":
+        from .sources import telegram
+        telegram.login_cloud_session()
     elif args.cmd == "gmail-setup":
         from . import mailer
         mailer.setup_interactive()
@@ -64,6 +69,9 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "uninstall-schedule":
         from . import schedule
         schedule.uninstall()
+    elif args.cmd == "cloud-push":
+        from . import cloud
+        print(cloud.push())
     elif args.cmd == "doctor":
         from . import doctor
         doctor.run()

@@ -1,8 +1,11 @@
-"""Tiny SQLite store. One file, no server."""
+"""Tiny SQLite store. One file, no server (local mode) or Turso/libSQL, the same SQL dialect, in the cloud."""
 from __future__ import annotations
 
+import base64
 import json
 import sqlite3
+import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -92,15 +95,117 @@ CREATE TABLE IF NOT EXISTS runs (
 );
 
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
+
+CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY, data TEXT, updated_at TEXT);
 """
 
 
-def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(config.DB_FILE, timeout=30)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA foreign_keys=ON")
-    return conn
+# ------------------------------------------------------------------ libSQL (Turso) adapter
+# The app is written against sqlite3 (Row objects, iterable cursors). libsql's DB-API returns tuples and
+# its cursors are not iterable, so these thin wrappers make it behave the same way.
+
+class Row:
+    __slots__ = ("_keys", "_vals", "_idx")
+
+    def __init__(self, keys: tuple, vals: tuple, idx: dict):
+        self._keys, self._vals, self._idx = keys, vals, idx
+
+    def __getitem__(self, k):
+        return self._vals[k] if isinstance(k, int) else self._vals[self._idx[k]]
+
+    def keys(self):
+        return list(self._keys)
+
+    def __iter__(self):
+        return iter(self._vals)
+
+    def __len__(self):
+        return len(self._vals)
+
+    def __repr__(self):
+        return f"Row({dict(zip(self._keys, self._vals))!r})"
+
+
+class _Cursor:
+    def __init__(self, cur):
+        self._cur = cur
+        desc = cur.description or ()
+        self._keys = tuple(d[0] for d in desc)
+        self._idx = {k: i for i, k in enumerate(self._keys)}
+
+    def _wrap(self, r):
+        return None if r is None else Row(self._keys, tuple(r), self._idx)
+
+    def fetchone(self):
+        return self._wrap(self._cur.fetchone())
+
+    def fetchall(self):
+        return [self._wrap(r) for r in self._cur.fetchall()]
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+    @property
+    def rowcount(self):
+        return self._cur.rowcount
+
+    @property
+    def lastrowid(self):
+        return self._cur.lastrowid
+
+
+class _LibsqlConn:
+    def __init__(self, conn):
+        self._c = conn
+
+    def execute(self, sql: str, params=()):
+        return _Cursor(self._c.execute(sql, tuple(params)))
+
+    def executescript(self, script: str):
+        self._c.executescript(script)
+
+    def commit(self):
+        self._c.commit()
+
+    def rollback(self):
+        try:
+            self._c.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def close(self):
+        pass  # cached per thread; see connect()
+
+
+_local = threading.local()
+
+
+def _libsql_target() -> tuple[str, str] | None:
+    url = config.env("TURSO_DATABASE_URL")
+    if url:
+        return url, config.env("TURSO_AUTH_TOKEN")
+    if config.env("APPLYKARO_DB") == "libsql":  # tests: exercise the adapter against a local libSQL file
+        return str(config.DB_FILE), ""
+    return None
+
+
+def connect():
+    target = _libsql_target()
+    if target is None:
+        conn = sqlite3.connect(config.DB_FILE, timeout=30)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA foreign_keys=ON")
+        return conn
+    # one connection per thread, reused: opening a remote connection per transaction is slow
+    c = getattr(_local, "conn", None)
+    if c is None or getattr(_local, "target", None) != target:
+        import libsql
+        url, token = target
+        raw = libsql.connect(url, auth_token=token) if token else libsql.connect(url)
+        c = _LibsqlConn(raw)
+        _local.conn, _local.target = c, target
+    return c
 
 
 @contextmanager
@@ -109,6 +214,10 @@ def tx():
     try:
         yield conn
         conn.commit()
+    except BaseException:
+        if isinstance(conn, _LibsqlConn):
+            conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -153,6 +262,35 @@ def pj(v, default=None):
     except (json.JSONDecodeError, TypeError, ValueError):
         return fallback
     return fallback if out is None else out
+
+
+_file_cache: dict[str, tuple[float, bytes | None]] = {}
+_FILE_TTL = 3.0  # seconds: settings are read many times per request; a short cache saves round trips
+
+
+def file_get(name: str) -> bytes | None:
+    hit = _file_cache.get(name)
+    if hit and time.monotonic() - hit[0] < _FILE_TTL:
+        return hit[1]
+    with tx() as c:
+        r = c.execute("SELECT data FROM files WHERE name=?", (name,)).fetchone()
+    data = base64.b64decode(r["data"]) if r and r["data"] is not None else None
+    _file_cache[name] = (time.monotonic(), data)
+    return data
+
+
+def file_put(name: str, data: bytes) -> None:
+    with tx() as c:
+        c.execute("INSERT INTO files(name, data, updated_at) VALUES(?,?,datetime('now'))"
+                  " ON CONFLICT(name) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
+                  (name, base64.b64encode(data).decode("ascii")))
+    _file_cache[name] = (time.monotonic(), data)
+
+
+def file_updated_at(name: str) -> str | None:
+    with tx() as c:
+        r = c.execute("SELECT updated_at FROM files WHERE name=?", (name,)).fetchone()
+    return r["updated_at"] if r else None
 
 
 def kv_get(key: str, default: str = "") -> str:

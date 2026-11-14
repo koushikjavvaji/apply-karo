@@ -6,7 +6,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from . import config, llm
+from . import config, db, llm
 
 PROFILE_SCHEMA = {
     "type": "object",
@@ -45,6 +45,8 @@ PROFILE_SCHEMA = {
 
 
 def resume_path() -> Path | None:
+    if config.CLOUD:
+        return _cloud_resume_path()
     s = config.load_settings()
     p = config.ROOT / s.get("resume_file", "resume.pdf")
     if p.exists():
@@ -54,6 +56,33 @@ def resume_path() -> Path | None:
         if "resume" in c.name.lower() or "cv" in c.name.lower():
             return c
     return cands[0] if cands else None
+
+
+_cloud_resume: dict = {}
+
+
+def _cloud_resume_path() -> Path | None:
+    """Cloud: the resume lives in the database; materialise it in /tmp (re-fetched when it changes)."""
+    stamp = db.file_updated_at("resume.pdf")
+    if not stamp:
+        return None
+    p = config.ROOT / "resume.pdf"
+    if _cloud_resume.get("stamp") != stamp or not p.exists():
+        data = config.store_get("resume.pdf")
+        if not data:
+            return None
+        p.write_bytes(data)
+        _cloud_resume["stamp"] = stamp
+    return p
+
+
+def save_resume(data: bytes) -> Path:
+    """Store an uploaded resume (local: project folder; cloud: database)."""
+    name = Path(config.load_settings().get("resume_file") or "resume.pdf").name
+    if config.CLOUD or not name.lower().endswith(".pdf"):
+        name = "resume.pdf"
+    config.store_put(name, data)
+    return resume_path()
 
 
 def resume_text(path: Path) -> str:
@@ -77,12 +106,17 @@ def resume_text(path: Path) -> str:
 
 
 def load_profile() -> dict | None:
-    if config.PROFILE_FILE.exists():
-        try:
-            return json.loads(config.PROFILE_FILE.read_text())
-        except json.JSONDecodeError:
-            return None
-    return None
+    raw = config.store_get("data/profile.json")
+    if not raw:
+        return None
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+
+
+def save_profile(prof: dict) -> None:
+    config.store_put("data/profile.json", json.dumps(prof, indent=2, ensure_ascii=False).encode("utf-8"))
 
 
 def build_profile(force: bool = False) -> dict | None:
@@ -111,7 +145,7 @@ def build_profile(force: bool = False) -> dict | None:
     prof["_resume_sha1"] = digest
     prof["_resume_file"] = path.name
     prof["_resume_text"] = text[:20000]
-    config.PROFILE_FILE.write_text(json.dumps(prof, indent=2, ensure_ascii=False))
+    save_profile(prof)
     return prof
 
 

@@ -22,18 +22,45 @@ STATE: dict = {"running": False, "log": [], "last": None, "started_at": None, "p
 LOCK_FILE = config.DATA / "run.lock"
 
 
+# Cloud (Vercel) functions get at most 300 s on the Hobby plan: stop starting new stages after this budget
+# and let the next run continue (everything is resumable: posts stay 'new', jobs stay unscored).
+CLOUD_BUDGET_S = 230
+
+
 def _log(msg: str) -> None:
     line = f"{time.strftime('%H:%M:%S')} {msg}"
     print(line, flush=True)
     STATE["log"].append(line)
     STATE["log"] = STATE["log"][-300:]
+    if config.CLOUD:
+        _persist_state()
+
+
+def _persist_state() -> None:
+    """Cloud: the dashboard polls from other instances, so progress lives in the database, not in memory."""
+    try:
+        db.kv_set("run_state", json.dumps({"running": STATE["running"], "log": STATE["log"][-120:],
+                                           "started_at": STATE.get("started_at")}))
+    except Exception as e:  # noqa: BLE001
+        print(f"could not persist run state: {e}", flush=True)
+
+
+def run_status() -> dict:
+    """What the dashboard shows: is a run going, and its log."""
+    if not config.CLOUD:
+        return {"running": STATE["running"], "log": STATE["log"][-80:], "last": STATE["last"]}
+    try:
+        st = json.loads(db.kv_get("run_state") or "{}")
+    except json.JSONDecodeError:
+        st = {}
+    running = bool(st.get("running")) and _DbLock.held()
+    return {"running": running, "log": (st.get("log") or [])[-80:], "last": STATE["last"]}
 
 
 def available_sources() -> list[str]:
     s = config.load_settings()
     out = ["whatsapp"]
-    if (config.env("TELEGRAM_API_ID") and s.get("telegram_chats")
-            and config.TELEGRAM_SESSION.with_suffix(".session").exists()):
+    if s.get("telegram_chats") and telegram.configured():
         out.append("telegram")
     if mailer.configured():
         out.append("gmail")
@@ -73,6 +100,11 @@ def llm_blocked() -> str:
 
 def _stage(stats: dict, key: str, fn, *a, **kw):
     """Run one stage; record its result or its error, never raise."""
+    deadline = STATE.get("deadline")
+    if deadline and time.time() > deadline:
+        stats[key] = {"skipped": "time limit"}
+        _log(f"[{key}] skipped: near the cloud time limit; it continues on the next run")
+        return None
     t0 = time.time()
     try:
         stats[key] = fn(*a, **kw)
@@ -145,9 +177,30 @@ class _ProcessLock:
                 self.fh = None
 
 
+class _DbLock:
+    """Cloud lock: one run at a time across all function instances (cron vs. dashboard 'Run now').
+    A lock older than 6 minutes is stale (functions are killed after 5) and can be taken over."""
+
+    def acquire(self) -> bool:
+        with db.tx() as c:
+            n = c.execute("INSERT INTO kv(k, v) VALUES('run_lock', datetime('now')) ON CONFLICT(k) DO UPDATE"
+                          " SET v=excluded.v WHERE kv.v < datetime('now','-6 minutes')").rowcount
+        return n == 1
+
+    def release(self) -> None:
+        with db.tx() as c:
+            c.execute("DELETE FROM kv WHERE k='run_lock'")
+
+    @staticmethod
+    def held() -> bool:
+        with db.tx() as c:
+            r = c.execute("SELECT 1 FROM kv WHERE k='run_lock' AND v >= datetime('now','-6 minutes')").fetchone()
+        return r is not None
+
+
 def _run_locked(sources: list[str] | None, draft: bool, reset_log: bool = True) -> dict:
     """Body of a run. Caller holds _lock and has set STATE['running']."""
-    plock = _ProcessLock()
+    plock = _DbLock() if config.CLOUD else _ProcessLock()
     if not plock.acquire():
         _log("Another Apply Karo run (e.g. the scheduled one) is in progress; try again in a few minutes.")
         return {"error": "another run in progress"}
@@ -155,6 +208,7 @@ def _run_locked(sources: list[str] | None, draft: bool, reset_log: bool = True) 
         STATE["log"] = []
     started = db.now()
     t0 = time.time()
+    STATE["deadline"] = t0 + CLOUD_BUDGET_S if config.CLOUD else None
     stats: dict = {}
     try:
         _log("Apply Karo run started")
@@ -225,6 +279,8 @@ def run_daily(sources: list[str] | None = None, draft: bool = True, _locked: boo
     finally:
         STATE["running"] = False
         _lock.release()
+        if config.CLOUD:
+            _persist_state()
 
 
 def run_in_background(sources: list[str] | None = None, draft: bool = True, queue: bool = False) -> bool:
@@ -233,6 +289,11 @@ def run_in_background(sources: list[str] | None = None, draft: bool = True, queu
     With queue=True a busy pipeline remembers the request and runs it right after the current run
     (used by the paste box so pasted posts are never silently left unprocessed).
     """
+    if config.CLOUD:
+        # Vercel freezes an instance once its response is sent, so a background thread would stall.
+        # Run inline: the request returns when the run is done (the dashboard polls progress meanwhile).
+        stats = run_daily(sources=sources, draft=draft)
+        return not stats.get("error")
     if not _lock.acquire(blocking=False):
         if queue:
             pend = STATE["pending"]

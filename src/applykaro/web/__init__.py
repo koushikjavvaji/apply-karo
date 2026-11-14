@@ -10,15 +10,18 @@ Security model (it is a local app, but any website you visit can talk to localho
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import re
 import threading
+import time
 import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import Body, FastAPI, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from .. import actions, config, db, doctor, drafter, extract, llm, mailer, pipeline, profile as profile_mod
 from ..sources import whatsapp
@@ -62,19 +65,115 @@ def _deny(msg: str, code: int = 403) -> JSONResponse:
     return JSONResponse({"error": msg}, status_code=code, headers=SEC_HEADERS)
 
 
+# ------------------------------------------------------------------ cloud login (Vercel)
+# Locally the app is bound to 127.0.0.1 and needs no login. In the cloud it has a public URL, so every page
+# and API call needs a session cookie, obtained with APP_PASSWORD. The cron endpoint uses CRON_SECRET instead.
+SESSION_COOKIE = "ak_session"
+SESSION_DAYS = 30
+PUBLIC_PATHS = {"/login", "/api/cron/daily", "/favicon.ico"}
+
+
+def _session_key() -> bytes:
+    secret = config.env("SESSION_SECRET") or config.env("APP_PASSWORD")
+    return hashlib.sha256(("applykaro-session:" + secret).encode()).digest()
+
+
+def _make_session() -> str:
+    exp = str(int(time.time()) + SESSION_DAYS * 86400)
+    sig = hmac.new(_session_key(), exp.encode(), hashlib.sha256).hexdigest()
+    return f"{exp}.{sig}"
+
+
+def _session_ok(value: str | None) -> bool:
+    if not value or "." not in value:
+        return False
+    exp, sig = value.split(".", 1)
+    good = hmac.new(_session_key(), exp.encode(), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig, good) and exp.isdigit() and int(exp) > time.time()
+
+
+LOGIN_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Apply Karo · Sign in</title>
+<style>:root{--bg:#f5f6f8;--panel:#fff;--ink:#14171c;--muted:#5d6673;--line:#e2e5ea;--accent:#4f46e5;--bad:#c22f3a}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--panel:#161b22;--ink:#e6e9ee;--muted:#9aa4b2;--line:#29303a;--accent:#8b85ff;--bad:#ff6b76}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);
+font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;padding:16px}
+form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;width:100%;max-width:340px}
+h1{font-size:20px;margin:0 0 4px}h1 span{color:var(--accent)}p{color:var(--muted);margin:0 0 16px;font-size:13px}
+input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+button{margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.err{color:var(--bad);font-size:13px;margin-top:10px}</style></head><body>
+<form method="post" action="/login"><h1>Apply <span>Karo</span></h1><p>Your private job dashboard.</p>
+<input type="password" name="password" placeholder="Password" autofocus autocomplete="current-password" required>
+<input type="hidden" name="next" value="__NEXT__"><button type="submit">Sign in</button>__ERR__</form></body></html>"""
+
+
+def _safe_next(n: str) -> str:
+    return n if n.startswith("/") and not n.startswith("//") and "\\" not in n else "/"
+
+
+@app.get("/login")
+def login_page(next: str = "/"):
+    from html import escape
+    return HTMLResponse(LOGIN_PAGE.replace("__NEXT__", escape(_safe_next(next))).replace("__ERR__", ""))
+
+
+@app.post("/login")
+async def login_submit(request: Request):
+    from html import escape
+    from urllib.parse import parse_qs
+    form = parse_qs((await request.body()).decode("utf-8", "replace"))
+    pw = (form.get("password") or [""])[0]
+    nxt = _safe_next((form.get("next") or ["/"])[0])
+    expected = config.env("APP_PASSWORD")
+    if not expected or not hmac.compare_digest(pw.encode(), expected.encode()):
+        time.sleep(1.0)  # slow down guessing
+        return HTMLResponse(LOGIN_PAGE.replace("__NEXT__", escape(nxt)).replace(
+            "__ERR__", '<div class="err">Wrong password.</div>'), status_code=401)
+    resp = RedirectResponse(nxt, status_code=303)
+    resp.set_cookie(SESSION_COOKIE, _make_session(), max_age=SESSION_DAYS * 86400, httponly=True,
+                    secure=True, samesite="lax", path="/")
+    return resp
+
+
+@app.get("/api/cron/daily")
+def cron_daily(request: Request):
+    """Vercel Cron (vercel.json) calls this once a day with `Authorization: Bearer $CRON_SECRET`."""
+    secret = config.env("CRON_SECRET")
+    auth = request.headers.get("authorization", "")
+    if not secret or not hmac.compare_digest(auth.encode(), f"Bearer {secret}".encode()):
+        return _deny("unauthorized", 401)
+    stats = pipeline.run_daily()
+    return {"ok": not stats.get("error"), "stats": stats}
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     host = request.headers.get("host", "")
-    if not _host_ok(host):
-        return _deny("bad Host header (Apply Karo only answers on 127.0.0.1 / localhost)", 421)
     path = request.url.path
+    if config.CLOUD:
+        oidc = request.headers.get("x-vercel-oidc-token")
+        if oidc:
+            llm.OIDC_TOKEN["value"] = oidc  # lets AI Gateway calls authenticate as this deployment
+        if path not in PUBLIC_PATHS and not _session_ok(request.cookies.get(SESSION_COOKIE)):
+            if path.startswith("/api/"):
+                return _deny("not signed in", 401)
+            from urllib.parse import quote
+            return RedirectResponse(f"/login?next={quote(path)}", status_code=303)
+        if path in PUBLIC_PATHS:  # login form and cron do their own checks; no CSRF header on these
+            response = await call_next(request)
+            for k, v in SEC_HEADERS.items():
+                response.headers.setdefault(k, v)
+            return response
+    elif not _host_ok(host):
+        return _deny("bad Host header (Apply Karo only answers on 127.0.0.1 / localhost)", 421)
     if path.startswith("/api/"):
         if request.headers.get(CSRF_HEADER, "").lower() != CSRF_VALUE:
             return _deny("missing X-Requested-With header (cross-site requests are not allowed)")
         origin = request.headers.get("origin")
         if origin is not None:
             o = urlsplit(origin)
-            if o.scheme != "http" or o.netloc.lower() != host.lower():
+            if o.scheme != ("https" if config.CLOUD else "http") or o.netloc.lower() != host.lower():
                 return _deny("cross-origin request blocked")
         if request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
             return _deny("cross-site request blocked")
@@ -170,7 +269,7 @@ def overview():
         "reply_rate": round(100 * replied_jobs / sent, 1) if sent else None,
         "last_run": dict(last_run) if last_run else None,
         "angles": angles, "sources": sources, "daily_sends": daily,
-        "running": pipeline.STATE["running"], "sent_today": actions.sent_today(), "daily_cap": actions.DAILY_SEND_CAP,
+        "running": pipeline.run_status()["running"], "cloud": config.CLOUD, "sent_today": actions.sent_today(), "daily_cap": actions.DAILY_SEND_CAP,
         "daily_top_n": s.get("daily_top_n", 10), "followup_after_days": s.get("followup_after_days", 5),
         "setup": {
             "resume": bool(profile_mod.resume_path()), "profile": bool(profile_mod.load_profile()),
@@ -235,8 +334,7 @@ def drafts():
 @app.get("/api/run")
 def run_status():
     st = pipeline.STATE
-    return {"running": st["running"], "log": st["log"][-80:], "last": st["last"],
-            "started_at": st.get("started_at"), "queued_rerun": st.get("pending") is not None}
+    return {**pipeline.run_status(), "started_at": st.get("started_at"), "queued_rerun": st.get("pending") is not None}
 
 
 @app.get("/api/settings")
@@ -430,6 +528,13 @@ async def upload_whatsapp(file: UploadFile):
     if dest.parent != config.WHATSAPP_DIR.resolve():
         raise ValueError("bad file name")
     dest.write_bytes(data)
+    if config.CLOUD:
+        # cloud: /tmp is per-instance and temporary, so ingest right now instead of leaving it for the next run
+        try:
+            res = extract.ingest(whatsapp.fetch())
+        finally:
+            dest.unlink(missing_ok=True)
+        return {"saved": name, "bytes": len(data), **res}
     return {"saved": name, "bytes": len(data)}
 
 
@@ -439,15 +544,10 @@ async def upload_resume(file: UploadFile):
     data = await _read_capped(file, MAX_RESUME)
     if not data.startswith(b"%PDF-"):
         raise ValueError("that file is not a PDF")
-    target = Path(config.load_settings().get("resume_file") or "resume.pdf").name
-    if not target.lower().endswith(".pdf"):
-        target = "resume.pdf"
-    dest = config.ROOT / target
-    tmp = dest.with_suffix(".pdf.uploading")
-    tmp.write_bytes(data)
-    tmp.replace(dest)
+    saved = profile_mod.save_resume(data)
     prof = profile_mod.build_profile(force=True)
-    return {"ok": True, "saved": target, "profile": {k: v for k, v in (prof or {}).items() if k != "_resume_text"}}
+    return {"ok": True, "saved": saved.name if saved else "resume.pdf",
+            "profile": {k: v for k, v in (prof or {}).items() if k != "_resume_text"}}
 
 
 @app.post("/api/settings")
@@ -503,7 +603,7 @@ def profile_notes(payload: dict = Body(...)):
         raise ValueError("notes must be text under 4000 characters")
     prof = profile_mod.load_profile() or {}
     prof["_manual_notes"] = notes.strip()
-    config.PROFILE_FILE.write_text(json.dumps(prof, indent=2, ensure_ascii=False))
+    profile_mod.save_profile(prof)
     return {"ok": True}
 
 
@@ -520,7 +620,7 @@ def telegram_chats():
 
 @app.post("/api/replies/check")
 def replies_check():
-    if pipeline.STATE["running"]:
+    if pipeline.run_status()["running"]:
         raise ValueError("a run is in progress (it checks replies too); try again when it finishes")
     try:
         res = mailer.check_replies()

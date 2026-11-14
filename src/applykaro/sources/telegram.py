@@ -5,6 +5,7 @@ Read-only: never sends, joins or marks anything as read.
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -20,7 +21,8 @@ Telegram will then send a login code to your Telegram app.
 """
 
 MAX_PER_CHAT = 500        # newest messages scanned per chat per run
-MAX_FLOOD_WAIT = 120      # seconds we are willing to sleep on a FloodWait; longer -> skip that chat this run
+# seconds we are willing to sleep on a FloodWait; longer -> skip that chat this run (cloud functions have a 5-min cap)
+MAX_FLOOD_WAIT = 20 if config.CLOUD else 120
 
 
 def _client():
@@ -30,9 +32,49 @@ def _client():
     api_hash = config.env("TELEGRAM_API_HASH")
     if not api_id or not api_hash:
         raise RuntimeError("Telegram not configured. Run: uv run applykaro telegram-login")
-    client = TelegramClient(str(config.TELEGRAM_SESSION), int(api_id), api_hash)
-    client.flood_sleep_threshold = 60  # Telethon sleeps through short flood waits by itself
+    string_session = config.env("TELEGRAM_SESSION")
+    if string_session:  # cloud: the session is an env var (StringSession), not a file
+        from telethon.sessions import StringSession
+        client = TelegramClient(StringSession(string_session), int(api_id), api_hash)
+    else:
+        client = TelegramClient(str(config.TELEGRAM_SESSION), int(api_id), api_hash)
+    client.flood_sleep_threshold = 15 if config.CLOUD else 60  # Telethon sleeps through short flood waits itself
     return client
+
+
+def configured() -> bool:
+    return bool(config.env("TELEGRAM_API_ID") and config.env("TELEGRAM_API_HASH")
+                and (config.env("TELEGRAM_SESSION") or config.TELEGRAM_SESSION.with_suffix(".session").exists()))
+
+
+CLOUD_SESSION_FILE = config.DATA / "telegram_cloud_session.txt"
+
+
+def login_cloud_session() -> None:
+    """Create a SEPARATE Telegram login for the cloud version, saved as a StringSession text file.
+
+    Using the Mac's session from Vercel at the same time can make Telegram revoke it (AUTH_KEY_DUPLICATED),
+    so the cloud gets its own device entry (visible in Telegram -> Settings -> Devices)."""
+    from telethon import TelegramClient
+    from telethon.sessions import StringSession
+
+    api_id, api_hash = config.env("TELEGRAM_API_ID"), config.env("TELEGRAM_API_HASH")
+    if not api_id or not api_hash:
+        raise SystemExit("Run `uv run applykaro telegram-login` first (it saves your api_id/api_hash).")
+    print("Logging in a second device for the cloud version. Telegram will send you a new code.")
+
+    async def run():
+        client = TelegramClient(StringSession(), int(api_id), api_hash, device_model="Apply Karo (Vercel)")
+        await client.start()
+        me = await client.get_me()
+        value = client.session.save()
+        await client.disconnect()
+        CLOUD_SESSION_FILE.write_text(value)
+        os.chmod(CLOUD_SESSION_FILE, 0o600)
+        print(f"\nCloud session created for {me.first_name}. Saved to {CLOUD_SESSION_FILE} (private, git-ignored).")
+        print("Tell Claude 'done': it uploads it to Vercel as the TELEGRAM_SESSION secret.")
+
+    asyncio.run(run())
 
 
 def login() -> None:

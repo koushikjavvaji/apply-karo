@@ -1,0 +1,15 @@
+# never upload personal data or local state
+.env
+.env.*
+data/
+inbox/
+logs/
+resume*.pdf
+*.pdf
+*.session
+*.session-journal
+.venv/
+# not needed at runtime
+tests/
+evals/
+**/__pycache__/

@@ -10,7 +10,11 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-ROOT = Path(os.environ.get("APPLYKARO_HOME") or Path(__file__).resolve().parents[2]).expanduser().resolve()
+# Cloud mode (Vercel): code is read-only, only /tmp is writable and nothing persists between invocations.
+# Persistent state lives in the database (Turso); see store_get/store_put.
+CLOUD = bool(os.environ.get("VERCEL")) or os.environ.get("APPLYKARO_CLOUD") == "1"
+ROOT = (Path("/tmp/applykaro") if CLOUD and not os.environ.get("APPLYKARO_HOME")
+        else Path(os.environ.get("APPLYKARO_HOME") or Path(__file__).resolve().parents[2])).expanduser().resolve()
 DATA = ROOT / "data"
 INBOX = ROOT / "inbox"  # drop WhatsApp exports / text files here
 WHATSAPP_DIR = INBOX / "whatsapp"
@@ -29,6 +33,44 @@ load_dotenv(ENV_FILE)
 
 def env(name: str, default: str = "") -> str:
     return os.environ.get(name, default).strip()
+
+
+# ------------------------------------------------------------------ persistent small files
+# Local mode: plain files under ROOT. Cloud mode: rows in the `files` table (base64), because the
+# function filesystem is wiped between invocations and differs between instances.
+
+def _path(name: str) -> Path:
+    return ROOT / name
+
+
+def store_get(name: str) -> bytes | None:
+    if CLOUD:
+        from . import db
+        return db.file_get(name)
+    p = _path(name)
+    try:
+        return p.read_bytes() if p.is_file() else None
+    except OSError:
+        return None
+
+
+def store_put(name: str, data: bytes) -> None:
+    if CLOUD:
+        from . import db
+        db.file_put(name, data)
+        return
+    p = _path(name)
+    fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=f".{p.name}.")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, p)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 DEFAULT_SETTINGS: dict = {
@@ -104,9 +146,10 @@ def _coerce(s: dict) -> dict:
 
 def load_settings() -> dict:
     s = copy.deepcopy(DEFAULT_SETTINGS)  # deep: callers mutating a list must not change the defaults
-    if SETTINGS_FILE.exists():
+    raw = store_get("data/settings.json")
+    if raw:
         try:
-            saved = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            saved = json.loads(raw.decode("utf-8"))
             if isinstance(saved, dict):
                 s.update(saved)
         except (json.JSONDecodeError, UnicodeDecodeError, OSError):
@@ -133,11 +176,13 @@ def _atomic_write(path: Path, text: str, mode: int | None = None) -> None:
 
 def save_settings(s: dict) -> None:
     # atomic: a crash mid-write must not leave half a JSON file (which would silently reset everything)
-    _atomic_write(SETTINGS_FILE, json.dumps(_coerce(copy.deepcopy(s)), indent=2, ensure_ascii=False))
+    store_put("data/settings.json", json.dumps(_coerce(copy.deepcopy(s)), indent=2, ensure_ascii=False).encode("utf-8"))
 
 
 def set_env_var(name: str, value: str) -> None:
     """Upsert KEY=value into .env (kept local, gitignored, owner-only permissions)."""
+    if CLOUD:
+        raise RuntimeError(f"{name} is a Vercel environment variable in the cloud version: set it with `vercel env add {name}`")
     value = value.replace("\r", "").replace("\n", "")
     lines = ENV_FILE.read_text().splitlines() if ENV_FILE.exists() else []
     out, found = [], False

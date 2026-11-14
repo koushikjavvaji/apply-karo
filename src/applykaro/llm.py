@@ -3,7 +3,8 @@
 Backends:
   - "cli": the local `claude` CLI in headless mode -> uses your Claude subscription, no API key.
   - "api": Anthropic API (set ANTHROPIC_API_KEY in .env).
-  - "auto": api if a key is present, else cli.
+  - "gateway": Vercel AI Gateway (cloud version; AI_GATEWAY_API_KEY, or the deployment's OIDC token).
+  - "auto": gateway in the cloud / with a gateway key, else api if a key is present, else cli.
 """
 from __future__ import annotations
 
@@ -21,6 +22,11 @@ from . import config
 
 API_MODELS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus": "claude-opus-5-5",
               "fable": "claude-fable-5-2"}
+# AI Gateway IDs (from https://ai-gateway.vercel.sh/v1/models)
+GATEWAY_MODELS = {"haiku": "anthropic/claude-haiku-5.5", "sonnet": "anthropic/claude-sonnet-5.5",
+                  "opus": "anthropic/claude-opus-5.5", "fable": "anthropic/claude-fable-5.2"}
+GATEWAY_URL = "https://ai-gateway.vercel.sh"
+OIDC_TOKEN: dict = {"value": ""}  # set by the web app from the x-vercel-oidc-token request header
 
 # Test hook: tests set this to a callable(system, prompt, schema, model) -> dict
 FAKE = None
@@ -36,6 +42,10 @@ class LLMFatal(LLMError):
 
 class LLMRateLimited(LLMError):
     """429/529/overloaded: retry after a longer pause."""
+
+
+class LLMModelUnavailable(LLMError):
+    """The model isn't covered (free tier subset) or credit/budget ran out: try the cheap model instead."""
 
 
 class LLMTimeout(LLMError):
@@ -85,8 +95,14 @@ def _parse_json_text(txt: str) -> dict:
 def backend() -> str:
     b = config.load_settings().get("llm_backend", "auto")
     if b == "auto":
+        if config.CLOUD or config.env("AI_GATEWAY_API_KEY"):
+            return "gateway"
         return "api" if config.env("ANTHROPIC_API_KEY") else "cli"
     return b
+
+
+def _gateway_key() -> str:
+    return config.env("AI_GATEWAY_API_KEY") or config.env("VERCEL_OIDC_TOKEN") or OIDC_TOKEN["value"]
 
 
 def _claude_bin() -> str:
@@ -151,6 +167,33 @@ def _ask_api(system: str, prompt: str, schema: dict, model: str, timeout: int) -
     raise LLMError("API returned no tool_use block")
 
 
+def _ask_gateway(system: str, prompt: str, schema: dict, model: str, timeout: int) -> dict:
+    import anthropic
+
+    key = _gateway_key()
+    if not key:
+        raise LLMFatal("AI Gateway credentials missing (AI_GATEWAY_API_KEY / Vercel OIDC token)")
+    client = anthropic.Anthropic(api_key=key, base_url=GATEWAY_URL, timeout=timeout, max_retries=0)
+    try:
+        resp = _api_create(client, system, prompt, schema, GATEWAY_MODELS.get(model, model))
+    except anthropic.AuthenticationError as e:
+        raise LLMFatal(f"AI Gateway auth failed: {e}") from e
+    except anthropic.APIStatusError as e:
+        msg = str(e)[:400]
+        if e.status_code in (402, 403):
+            # 403 = model outside the free tier / verification needed; 402 = no credit or budget reached
+            raise LLMModelUnavailable(f"AI Gateway {e.status_code}: {msg}") from e
+        if e.status_code in (429, 500, 502, 503, 529):
+            raise LLMRateLimited(msg) from e
+        raise _classify(msg) from e
+    except anthropic.APIError as e:
+        raise _classify(str(e)[:300]) from e
+    for block in resp.content:
+        if block.type == "tool_use":
+            return block.input
+    raise LLMError("AI Gateway returned no tool_use block")
+
+
 def _api_create(client, system: str, prompt: str, schema: dict, model: str):
     return client.messages.create(
         model=API_MODELS.get(model, model),
@@ -172,7 +215,8 @@ def ask_json(system: str, prompt: str, schema: dict, model: str = "haiku",
         return FAKE(system, prompt, schema, model)
     if time.time() < _fatal["until"]:
         raise LLMFatal(f"skipped: earlier call failed fatally ({_fatal['msg'][:200]})")
-    fn = _ask_api if backend() == "api" else _ask_cli
+    b = backend()
+    fn = {"api": _ask_api, "gateway": _ask_gateway}.get(b, _ask_cli)
     last: Exception | None = None
     timeouts = 0
     for attempt in range(retries + 1):
@@ -186,6 +230,12 @@ def ask_json(system: str, prompt: str, schema: dict, model: str = "haiku",
         except LLMFatal as e:
             _fatal.update(until=time.time() + FATAL_COOLDOWN_S, msg=str(e))
             raise  # retrying cannot fix login/usage-limit problems; surface it now
+        except LLMModelUnavailable as e:
+            if model != "haiku":  # free tier / credit: the cheap model usually still works
+                return ask_json(system, prompt, schema, model="haiku", retries=retries, timeout=timeout)
+            _fatal.update(until=time.time() + FATAL_COOLDOWN_S,
+                          msg=f"AI Gateway credit used up or not enabled ({e}). It resets with next month's free credit.")
+            raise LLMFatal(_fatal["msg"]) from e
         except Exception as e:  # noqa: BLE001
             last = e
             timeouts += isinstance(e, LLMTimeout)

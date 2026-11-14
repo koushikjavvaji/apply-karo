@@ -15,15 +15,22 @@ def checks() -> list[tuple[str, bool, str]]:
         b = llm.backend()
         if b == "cli":
             llm._claude_bin()
+        elif b == "gateway" and not llm._gateway_key() and not config.CLOUD:
+            raise RuntimeError("AI_GATEWAY_API_KEY missing")
         out.append(("Claude", True, f"backend={b} fast={s['model_fast']} smart={s['model_smart']}"))
     except Exception as e:  # noqa: BLE001
         out.append(("Claude", False, str(e)))
-    tg = bool(config.env("TELEGRAM_API_ID")) and (config.TELEGRAM_SESSION.with_suffix(".session")).exists()
+    from .sources import telegram
+    tg = telegram.configured()
     out.append(("Telegram", tg, f"{len(s.get('telegram_chats', []))} chats watched" if tg else "run: uv run applykaro telegram-login"))
     out.append(("Gmail", mailer.configured(), config.env("GMAIL_ADDRESS") or "run: uv run applykaro gmail-setup"))
-    wa = list(config.WHATSAPP_DIR.glob("*.txt")) + list(config.WHATSAPP_DIR.glob("*.zip"))
-    out.append(("WhatsApp exports", True, f"{len(wa)} files in inbox/whatsapp/"))
-    out.append(("Daily schedule", schedule.installed(), "21:15 daily" if schedule.installed() else "run: uv run applykaro install-schedule"))
+    if config.CLOUD:
+        out.append(("WhatsApp exports", True, "upload them under Add posts"))
+        out.append(("Daily schedule", bool(config.env("CRON_SECRET")), "Vercel Cron, 21:15 IST" if config.env("CRON_SECRET") else "CRON_SECRET not set"))
+    else:
+        wa = list(config.WHATSAPP_DIR.glob("*.txt")) + list(config.WHATSAPP_DIR.glob("*.zip"))
+        out.append(("WhatsApp exports", True, f"{len(wa)} files in inbox/whatsapp/"))
+        out.append(("Daily schedule", schedule.installed(), "21:15 daily" if schedule.installed() else "run: uv run applykaro install-schedule"))
     with db.tx() as c:
         n = c.execute("SELECT COUNT(*) n FROM jobs").fetchone()["n"]
     out.append(("Jobs in DB", True, str(n)))

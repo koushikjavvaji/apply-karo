@@ -1,0 +1,142 @@
+"""Cloud (Vercel) mode: login, cron auth, DB-backed files/lock/run state, AI Gateway fallback."""
+import json
+
+import pytest
+from conftest import fetchone
+from fastapi.testclient import TestClient
+
+from applykaro import config, db, llm, pipeline, profile as profile_mod
+from applykaro.web import app
+
+
+@pytest.fixture
+def cloud(monkeypatch):
+    monkeypatch.setattr(config, "CLOUD", True)
+    monkeypatch.setenv("APP_PASSWORD", "s3cret-pw")
+    monkeypatch.setenv("CRON_SECRET", "cron-123")
+    db._file_cache.clear()
+    with db.tx() as c:
+        c.execute("DELETE FROM files")
+    yield
+    db._file_cache.clear()
+
+
+def client(**kw):
+    return TestClient(app, base_url="https://applykaro.vercel.app", follow_redirects=False, **kw)
+
+
+def login(c):
+    r = c.post("/login", data={"password": "s3cret-pw", "next": "/"})
+    assert r.status_code == 303
+    return r
+
+
+def test_pages_and_api_require_login(cloud):
+    c = client()
+    r = c.get("/")
+    assert r.status_code == 303 and r.headers["location"].startswith("/login")
+    assert c.get("/api/overview", headers={"X-Requested-With": "applykaro"}).status_code == 401
+    assert c.get("/clip").status_code == 303
+    assert c.get("/login").status_code == 200
+
+
+def test_login_wrong_and_right(cloud, monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    c = client()
+    assert c.post("/login", data={"password": "nope"}).status_code == 401
+    r = login(c)
+    assert "ak_session" in r.headers["set-cookie"] and "HttpOnly" in r.headers["set-cookie"] and "Secure" in r.headers["set-cookie"]
+    assert c.get("/").status_code == 200
+    assert c.get("/api/overview", headers={"X-Requested-With": "applykaro"}).json()["cloud"] is True
+
+
+def test_csrf_and_origin_still_enforced_when_logged_in(cloud):
+    c = client()
+    login(c)
+    assert c.get("/api/overview").status_code == 403  # no X-Requested-With
+    h = {"X-Requested-With": "applykaro", "Origin": "https://evil.example"}
+    assert c.post("/api/settings", json={"daily_top_n": 3}, headers=h).status_code == 403
+    h["Origin"] = "https://applykaro.vercel.app"
+    assert c.post("/api/settings", json={"daily_top_n": 3}, headers=h).status_code == 200
+
+
+def test_forged_or_expired_session_rejected(cloud):
+    c = client(cookies={"ak_session": "9999999999.deadbeef"})
+    assert c.get("/api/overview", headers={"X-Requested-With": "applykaro"}).status_code == 401
+    from applykaro import web
+    expired = "1000." + __import__("hmac").new(web._session_key(), b"1000", "sha256").hexdigest()
+    c = client(cookies={"ak_session": expired})
+    assert c.get("/api/overview", headers={"X-Requested-With": "applykaro"}).status_code == 401
+
+
+def test_login_next_cannot_redirect_offsite(cloud):
+    c = client()
+    r = c.post("/login", data={"password": "s3cret-pw", "next": "//evil.example/x"})
+    assert r.headers["location"] == "/"
+
+
+def test_cron_requires_secret_and_runs(cloud, monkeypatch):
+    c = client()
+    assert c.get("/api/cron/daily").status_code == 401
+    assert c.get("/api/cron/daily", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    monkeypatch.setattr(pipeline, "run_daily", lambda **kw: {"collect": {}})
+    r = c.get("/api/cron/daily", headers={"Authorization": "Bearer cron-123"})
+    assert r.status_code == 200 and r.json()["ok"] is True
+
+
+def test_settings_profile_resume_live_in_db(cloud):
+    s = config.load_settings()
+    s["daily_top_n"] = 4
+    config.save_settings(s)
+    assert fetchone("SELECT name FROM files WHERE name='data/settings.json'")
+    db._file_cache.clear()
+    assert config.load_settings()["daily_top_n"] == 4
+    profile_mod.save_profile({"name": "K", "headline": "x"})
+    assert profile_mod.load_profile()["name"] == "K"
+    assert profile_mod.resume_path() is None
+    p = profile_mod.save_resume(b"%PDF-1.4 fake")
+    assert p and p.read_bytes() == b"%PDF-1.4 fake"
+
+
+def test_db_lock_one_run_at_a_time_and_stale_takeover(cloud):
+    a, b = pipeline._DbLock(), pipeline._DbLock()
+    assert a.acquire() and not b.acquire() and pipeline._DbLock.held()
+    with db.tx() as c:  # simulate a function killed mid-run 10 minutes ago
+        c.execute("UPDATE kv SET v=datetime('now','-10 minutes') WHERE k='run_lock'")
+    assert b.acquire()
+    b.release()
+    assert not pipeline._DbLock.held()
+
+
+def test_run_state_is_shared_through_db(cloud):
+    pipeline.STATE["running"] = True
+    pipeline.STATE["log"] = []
+    pipeline._log("hello from another instance")
+    state = json.loads(db.kv_get("run_state"))
+    assert state["log"][-1].endswith("hello from another instance")
+    pipeline.STATE["running"] = False
+
+
+def test_gateway_falls_back_to_haiku_when_model_unavailable(cloud, monkeypatch):
+    monkeypatch.setattr(llm, "FAKE", None)
+    calls = []
+
+    def fake_gateway(system, prompt, schema, model, timeout):
+        calls.append(model)
+        if model != "haiku":
+            raise llm.LLMModelUnavailable("AI Gateway 403: model not in free tier")
+        return {"ok": True}
+    monkeypatch.setattr(llm, "_ask_gateway", fake_gateway)
+    monkeypatch.setattr(llm, "_fatal", {"until": 0.0, "msg": ""})
+    assert llm.backend() == "gateway"
+    out = llm.ask_json("s", "p", {"type": "object", "required": ["ok"]}, model="sonnet")
+    assert out == {"ok": True} and calls == ["sonnet", "haiku"]
+
+
+def test_gateway_out_of_credit_trips_breaker(cloud, monkeypatch):
+    monkeypatch.setattr(llm, "FAKE", None)
+    monkeypatch.setattr(llm, "_fatal", {"until": 0.0, "msg": ""})
+    monkeypatch.setattr(llm, "_ask_gateway", lambda *a: (_ for _ in ()).throw(llm.LLMModelUnavailable("402 no credit")))
+    with pytest.raises(llm.LLMFatal):
+        llm.ask_json("s", "p", {"type": "object"}, model="haiku")
+    assert pipeline.llm_blocked()

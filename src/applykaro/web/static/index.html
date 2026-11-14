@@ -643,7 +643,15 @@ async function renderSettings(){
 }
 
 /* ---------------------------------------------------------------- run panel */
+// Cloud: the run happens inside the POST (Vercel freezes background work), so don't wait for it: start polling now.
+function trackCloudRun(promise){
+  S.runPromise = promise.finally(() => { S.runPromise = null; });
+  promise.catch(e => toast(e.message, true));
+  pollRun();
+  return promise;
+}
 async function runNow(){
+  if (S.ov.cloud){ toast("Run started. It takes 1-4 minutes"); trackCloudRun(post("/api/run", {})); return; }
   try {
     const r = await post("/api/run", {});
     toast(r.started ? "Run started" : (r.message || "Already running"));
@@ -658,8 +666,8 @@ async function pollRun(){
   while (true){
     try { st = await api("/api/run"); misses = 0; } catch { if (++misses > 20) break; }
     const l = $("#runlog"); if (l && st){ l.textContent = st.log.join("\n"); l.scrollTop = l.scrollHeight; }
-    if (st && !st.running) break;
-    await new Promise(r => setTimeout(r, 1500));
+    if (st && !st.running && !S.runPromise) break;
+    await new Promise(r => setTimeout(r, S.ov.cloud ? 2500 : 1500));
   }
   S.polling = false; setRunBtn(false);
   const errs = st?.last ? Object.entries(st.last).filter(([, v]) => v && typeof v === "object" && v.error).map(([k]) => k) : [];
@@ -711,7 +719,7 @@ const ACTS = {
     try { const r = await post("/api/replies/check"); toast(r.error ? r.error : `${r.new_replies ?? 0} new replies · ${r.followups ?? 0} follow-ups drafted`, !!r.error); } catch (e) { toast(e.message, true); }
     refreshOverview(); render(); },
   paste: async el => { const text = $("#pasteText").value; if (text.trim().length < 20) return toast("Paste at least one full job post", true);
-    el.disabled = true;
+    el.disabled = true; if (S.ov.cloud) toast("Adding and processing (up to a minute)…");
     try { const r = await post("/api/paste", {text, label: $("#pasteLabel").value || "pasted"});
       $("#pasteText").value = "";
       const msg = `Added ${plural(r.new, "new post")}` + (r.dup ? ` (${r.dup} already seen)` : "") + (r.items > r.new + r.dup ? ` · ${r.items - r.new - r.dup} skipped` : "");
@@ -722,7 +730,8 @@ const ACTS = {
   uploadwa: async el => { const files = $("#waFile").files; if (!files.length) return toast("Choose the exported .txt or .zip first", true);
     el.disabled = true; el.innerHTML = '<span class="spinner"></span> Uploading';
     try { for (const f of files){ const fd = new FormData(); fd.append("file", f); await api("/api/upload/whatsapp", {method: "POST", body: fd}); }
-      const r = await post("/api/run", {sources: ["whatsapp"]}); toast(r.started ? "Uploaded. Processing…" : "Uploaded. A run is already going; it will be picked up next run."); pollRun();
+      if (S.ov.cloud){ toast("Uploaded. Processing…"); trackCloudRun(post("/api/run", {sources: ["whatsapp"]})); }
+      else { const r = await post("/api/run", {sources: ["whatsapp"]}); toast(r.started ? "Uploaded. Processing…" : "Uploaded. A run is already going; it will be picked up next run."); pollRun(); }
     } catch (e) { toast(e.message, true); }
     el.disabled = false; el.textContent = "Upload & process"; },
   uploadresume: async el => { const f = $("#resumeFile").files[0]; if (!f) return toast("Choose your resume PDF first", true);

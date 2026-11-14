@@ -58,7 +58,7 @@ $("#add").onclick = async () => {
   if (t.length < 20){ show("Nothing to add yet. Select the job post text on the page and click the bookmark again.", "err"); return; }
   const url = data && typeof data.u === "string" && /^https?:/i.test(data.u) ? data.u : "";
   const text = (url ? `Source page: ${url}\n\n` : "") + t;
-  $("#add").disabled = true; $("#add").textContent = "Adding…";
+  $("#add").disabled = true; $("#add").textContent = "Adding… (Claude reads it, up to a minute)";
   try {
     const r = await fetch("/api/paste", {method: "POST", credentials: "same-origin",
       headers: {"X-Requested-With": "applykaro", "Content-Type": "application/json"},
