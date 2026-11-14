@@ -56,6 +56,8 @@ DEFAULT_SETTINGS: dict = {
     "model_fast": "haiku",
     "model_smart": "opus",
     "resume_file": "resume.pdf",
+    # OFF by default: when on, the daily run sends top-fit application emails without your click
+    "auto_send": {"enabled": False, "min_fit": 80, "max_per_day": 5},
 }
 
 
@@ -84,6 +86,14 @@ def _coerce(s: dict) -> dict:
         if not isinstance(v, list):
             v = copy.deepcopy(DEFAULT_SETTINGS[k])
         s[k] = [str(x).strip() for x in v if str(x).strip()]
+    a = s.get("auto_send")
+    a = dict(a) if isinstance(a, dict) else {}
+    try:
+        min_fit = min(max(int(a.get("min_fit", 80)), 60), 100)
+        max_day = min(max(int(a.get("max_per_day", 5)), 1), 20)
+    except (TypeError, ValueError):
+        min_fit, max_day = 80, 5
+    s["auto_send"] = {"enabled": a.get("enabled") is True, "min_fit": min_fit, "max_per_day": max_day}
     if not isinstance(s.get("telegram_chats"), list):
         s["telegram_chats"] = []
     for k in ("llm_backend", "model_fast", "model_smart", "resume_file"):

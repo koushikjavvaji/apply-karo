@@ -108,6 +108,12 @@ def index():
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
 
 
+@app.get("/clip")
+def clip():
+    """Opened by the 📥 bookmarklet from any site. Shows what will be added; only the user's click POSTs it (same origin)."""
+    return FileResponse(STATIC / "clip.html", headers={"Cache-Control": "no-store"})
+
+
 def _int(v, name: str, lo: int, hi: int) -> int:
     try:
         n = int(v)
@@ -269,6 +275,15 @@ def job_status(job_id: int, payload: dict = Body(...)):
     _job_exists(job_id)
     actions.set_status(job_id, str(payload.get("status", "")))
     return {"ok": True}
+
+
+@app.post("/api/jobs/{job_id}/outreach")
+def job_outreach(job_id: int, payload: dict = Body(default={})):
+    _job_exists(job_id)
+    model = payload.get("model")
+    if model is not None and model not in llm.API_MODELS:
+        raise ValueError(f"model must be one of {sorted(llm.API_MODELS)}")
+    return drafter.draft_outreach(job_id, model=model)
 
 
 @app.post("/api/jobs/{job_id}/draft")
@@ -440,7 +455,7 @@ def save_settings(payload: dict = Body(...)):
     s = config.load_settings()
     unknown = set(payload) - {"target_roles", "preferred_locations", "max_experience_years", "daily_top_n",
                               "followup_after_days", "max_followups", "telegram_chats", "telegram_lookback_hours",
-                              "model_fast", "model_smart", "llm_backend"}
+                              "model_fast", "model_smart", "llm_backend", "auto_send"}
     if unknown:
         raise ValueError(f"unknown setting(s): {', '.join(sorted(unknown))}")
     if "target_roles" in payload:
@@ -460,6 +475,13 @@ def save_settings(payload: dict = Body(...)):
         if payload["llm_backend"] not in ("auto", "cli", "api"):
             raise ValueError("llm_backend must be auto, cli or api")
         s["llm_backend"] = payload["llm_backend"]
+    if "auto_send" in payload:
+        a = payload["auto_send"]
+        if not isinstance(a, dict):
+            raise ValueError("auto_send must be {enabled, min_fit, max_per_day}")
+        s["auto_send"] = {"enabled": bool(a.get("enabled", False)),
+                          "min_fit": _int(a.get("min_fit", 80), "min_fit", 60, 100),
+                          "max_per_day": _int(a.get("max_per_day", 5), "max_per_day", 1, 20)}
     if "telegram_chats" in payload:
         chats = payload["telegram_chats"]
         if not isinstance(chats, list):
@@ -511,7 +533,24 @@ def replies_check():
 def serve(port: int = 8765, open_browser: bool = False) -> None:
     import uvicorn
 
+    import socket
+    import urllib.request
+
     url = f"http://127.0.0.1:{port}"
+    with socket.socket() as sock:
+        busy = sock.connect_ex(("127.0.0.1", port)) == 0
+    if busy:  # the always-on dashboard (or another `serve`) already has the port: just open it
+        try:
+            with urllib.request.urlopen(url + "/clip", timeout=3) as r:
+                ours = b"Send to Apply Karo" in r.read()
+        except Exception:  # noqa: BLE001
+            ours = False
+        if not ours:
+            raise SystemExit(f"Port {port} is used by another program. Try: uv run applykaro serve --port {port + 1}")
+        print(f"Apply Karo dashboard is already running: {url}")
+        if open_browser:
+            webbrowser.open(url)
+        return
     print(f"Apply Karo dashboard: {url}  (Ctrl+C to stop)")
     if open_browser:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()

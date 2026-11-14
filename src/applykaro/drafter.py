@@ -1,6 +1,7 @@
 """Stage 4: tailored application emails (smart model) and follow-ups (fast model)."""
 from __future__ import annotations
 
+import json
 import re
 
 from . import config, db, llm, profile as profile_mod
@@ -111,26 +112,114 @@ def draft_for_job(job_id: int, model: str | None = None) -> dict:
     return {"email_id": eid, "to": to, "subject": subject, "body": body}
 
 
+OUTREACH_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "poster_name": {"type": "string", "description": "Name of the person who wrote the post if they offer referrals/are hiring, else ''"},
+        "connect_note": {"type": "string", "description": "LinkedIn connection-request note, max 280 characters"},
+        "referral_dm": {"type": "string", "description": "LinkedIn message asking an employee (or the poster) for a referral, 60-100 words"},
+        "cover_note": {"type": "string", "description": "Answer for 'Why are you a fit / additional info' boxes in application forms, 70-110 words"},
+        "search_titles": {"type": "array", "items": {"type": "string"},
+                          "description": "2-3 job titles of people at this company worth messaging, e.g. 'Software Engineer', 'Engineering Manager', 'Technical Recruiter'"},
+    },
+    "required": ["poster_name", "connect_note", "referral_dm", "cover_note", "search_titles"],
+}
+
+OUTREACH_SYSTEM = """You write referral outreach for a software engineer in India applying to a job that has an apply link (portal), not an email.
+Referred candidates get shortlisted far more often than cold portal applicants, so this kit matters.
+Rules for every text:
+- Plain text, no emojis, no markdown, warm but direct. Use only facts from the candidate profile and the post. Never invent.
+- Name the exact role (and job ID/link if the post has one).
+- Pick the 1-2 proof points that best match THIS job (numbers copied exactly).
+- connect_note: <= 280 characters (hard limit). Who you are + the role + one proof point + ask to connect.
+- referral_dm: 60-100 words. If the post was written by a person offering referrals or hiring for their team, address them
+  ("Hi <first name>, saw your post about ...") and follow any instructions they gave (form, comment, resume format).
+  Otherwise write it for an engineer at the company ("Hi <first name>,"; keep the literal "<first name>" placeholder).
+  Ask whether they'd be open to referring you, offer to send resume + a 2-line summary, make saying yes easy.
+- cover_note: first person, for an application form's free-text box: why this role, 2 proof points, availability if in notes.
+- BANNED: "I hope this message finds you well", "passionate", "esteemed", "kindly", "I came across", "dear sir/madam", "perfect fit"."""
+
+
+def linkedin_people_search(company: str, title: str) -> str:
+    from urllib.parse import quote
+    return f"https://www.linkedin.com/search/results/people/?keywords={quote(f'{company} {title}'.strip())}"
+
+
+def draft_outreach(job_id: int, model: str | None = None) -> dict:
+    """Referral kit for a link-apply job: connection note, referral DM, form cover note, people-search links."""
+    settings = config.load_settings()
+    prof = profile_mod.load_profile()
+    if not prof:
+        raise RuntimeError("No profile. Add resume.pdf and run `applykaro profile`.")
+    with db.tx() as c:
+        job = c.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+        raw = c.execute("SELECT text FROM raw_posts WHERE id=?", (job["raw_id"],)).fetchone() if job else None
+    if not job:
+        raise ValueError(f"job {job_id} not found")
+    j = db.job_dict(job)
+    prompt = (
+        f"CANDIDATE PROFILE:\n{profile_mod.compact(prof)}\n\n"
+        f"JOB: {j['role']} at {j['company']} | {j['location']} | exp {j['exp_min']}-{j['exp_max']}"
+        f" | skills: {', '.join(j['skills'])}\nSummary: {j['summary']}\nApply link: {(j['apply_links'] or [''])[0]}\n"
+        f"Why it fits: {'; '.join(j['fit_reasons'])}\n\nORIGINAL POST:\n{(raw['text'] if raw else '')[:3000]}"
+    )
+    out = llm.ask_json(OUTREACH_SYSTEM, prompt, OUTREACH_SCHEMA, model=model or settings.get("model_smart", "opus"))
+    note = " ".join(out["connect_note"].split())
+    if len(note) > 300:  # LinkedIn rejects longer notes: cut at the last sentence that fits
+        cut = note[:297]
+        note = cut[: cut.rfind(". ") + 1] if ". " in cut else cut.rstrip() + "..."
+    company = j.get("company") or ""
+    titles = [t for t in out.get("search_titles", []) if t.strip()][:3] or ["Software Engineer", "Engineering Manager"]
+    kit = {
+        "poster_name": out.get("poster_name", "").strip(),
+        "connect_note": note,
+        "referral_dm": _clean_body(out["referral_dm"]),
+        "cover_note": _clean_body(out["cover_note"]),
+        "people": [{"title": t, "url": linkedin_people_search(company, t)} for t in titles] if company else [],
+        "model": model or settings.get("model_smart", "opus"),
+    }
+    with db.tx() as c:
+        c.execute("UPDATE jobs SET outreach=?, updated_at=datetime('now') WHERE id=?",
+                  (json.dumps(kit, ensure_ascii=False), job_id))
+    return kit
+
+
 def shortlist_and_draft(log=print, draft: bool = True) -> dict:
     """Pick today's top N and draft emails for those that accept email."""
     settings = config.load_settings()
     n = int(settings.get("daily_top_n", 10))
     with db.tx() as c:
-        top = c.execute(
-            "SELECT id, apply_method FROM jobs WHERE status='new' AND fit_score IS NOT NULL AND fit_score >= 55"
+        # Today is a queue of at most N open jobs: top it up instead of stacking a fresh N on every run.
+        # Untouched shortlisted jobs go back to the pool after 7 days, and a clearly better new job (+5 fit)
+        # bumps the weakest untouched one, so the queue stays fresh without growing.
+        c.execute("UPDATE jobs SET status='new' WHERE status='shortlisted' AND updated_at < datetime('now','-7 days')")
+        pending = c.execute("SELECT COUNT(*) n FROM jobs WHERE status IN ('shortlisted','drafted')").fetchone()["n"]
+        cands = c.execute(
+            "SELECT id, apply_method, fit_score FROM jobs WHERE status='new' AND fit_score IS NOT NULL AND fit_score >= 55"
             " ORDER BY fit_score DESC, seen_count DESC, id DESC LIMIT ?", (n,)).fetchall()
+        free = max(0, n - pending)
+        top, rest = list(cands[:free]), list(cands[free:])
+        weakest = c.execute("SELECT id, fit_score FROM jobs WHERE status='shortlisted' ORDER BY fit_score ASC, id ASC").fetchall()
+        for cand in rest:
+            if not weakest or cand["fit_score"] < weakest[0]["fit_score"] + 5:
+                break
+            c.execute("UPDATE jobs SET status='new' WHERE id=?", (weakest.pop(0)["id"],))
+            top.append(cand)
         for r in top:
             c.execute("UPDATE jobs SET status='shortlisted', updated_at=datetime('now') WHERE id=?", (r["id"],))
     to_draft = [r["id"] for r in top if r["apply_method"] in ("email", "both")]
-    log(f"[draft] shortlisted {len(top)}; drafting {len(to_draft) if draft else 0} emails ({settings.get('model_smart')})")
-    if not draft or not to_draft:
-        return {"shortlisted": len(top), "drafted": 0}
-    res = llm.map_parallel(draft_for_job, to_draft, workers=3)
-    ok = sum(1 for r in res if not isinstance(r, Exception))
-    for r in res:
+    to_kit = [r["id"] for r in top if r["apply_method"] not in ("email", "both")]
+    log(f"[draft] shortlisted {len(top)}; drafting {len(to_draft) if draft else 0} emails and"
+        f" {len(to_kit) if draft else 0} referral kits ({settings.get('model_smart')})")
+    if not draft or not top:
+        return {"shortlisted": len(top), "drafted": 0, "referral_kits": 0}
+    res = llm.map_parallel(draft_for_job, to_draft, workers=3) if to_draft else []
+    kits = llm.map_parallel(draft_outreach, to_kit, workers=3) if to_kit else []
+    for r in list(res) + list(kits):
         if isinstance(r, Exception):
             log(f"[draft] failed: {r}")
-    return {"shortlisted": len(top), "drafted": ok}
+    return {"shortlisted": len(top), "drafted": sum(1 for r in res if not isinstance(r, Exception)),
+            "referral_kits": sum(1 for r in kits if not isinstance(r, Exception))}
 
 
 def draft_followups(log=print) -> dict:

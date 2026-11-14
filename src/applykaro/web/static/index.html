@@ -113,6 +113,9 @@ kbd{background:var(--soft);border:1px solid var(--line);border-bottom-width:2px;
   .modal-bg{padding:0}.modal{border-radius:0;min-height:100%;padding:14px}
   .hint{display:none}
 }
+.kit .kitblock{margin-top:10px}
+.kittext{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:9px 11px;margin:4px 0 0;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;user-select:text}
+.cliplink{display:inline-block;padding:7px 14px;border-radius:8px;background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:grab;text-decoration:none}
 </style>
 </head>
 <body>
@@ -284,6 +287,7 @@ function jobCard(j){
     <div class="actions">
       ${canMail && !done ? html`<button class="btn ${j.n_drafts ? "" : "primary"}" data-act="email" data-job="${j.id}" title="Open the email (e)">${j.n_drafts ? "✉️ Review email" : "✨ Write email"}</button>` : ""}
       ${link ? html`<a class="btn ${canMail ? "" : "primary"}" href="${link}" target="_blank" rel="noopener noreferrer" data-act="applylink" data-job="${j.id}" title="Open apply link (o)">↗ Apply link</a>` : ""}
+      ${!canMail && !done ? html`<button class="btn" data-act="kit" data-job="${j.id}" title="LinkedIn referral message, connection note and form cover note">🤝 ${j.outreach ? "Referral kit" : "Get referral kit"}</button>` : ""}
       <button class="btn sm ghost" data-act="details" data-job="${j.id}" title="Details (Enter)">Details</button>
       ${done ? "" : html`<button class="btn sm ghost" data-act="status" data-status="applied" data-job="${j.id}">✓ Mark applied</button>`}
       ${j.status === "ignored" ? html`<button class="btn sm ghost" data-act="status" data-status="new" data-job="${j.id}">↺ Restore</button>`
@@ -327,6 +331,43 @@ async function renderToday(){
     parts.push(html`<div class="hint">Keys: <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>e</kbd> email · <kbd>s</kbd> send · <kbd>o</kbd> apply link · <kbd>x</kbd> hide · <kbd>?</kbd> all shortcuts</div>`);
   }
   return parts;
+}
+
+/* ---------------------------------------------------------------- referral kit (link-apply jobs) */
+function kitView(j){
+  const k = j.outreach;
+  const block = (title, hint, text, key) => html`<div class="kitblock"><div class="row"><b>${title}</b><span class="muted small grow">${hint}</span>
+      <button class="btn sm" data-act="copy" data-key="${key}" data-job="${j.id}">📋 Copy</button></div>
+      <pre class="kittext" data-kit="${key}">${text}</pre></div>`;
+  return html`<div class="draft kit">
+    <div class="row"><b>🤝 Referral kit</b><span class="muted small grow">Referred candidates get shortlisted far more often than portal applicants. Send these yourself on LinkedIn.</span></div>
+    ${k.poster_name ? html`<p class="small">The post was written by <b>${k.poster_name}</b>. Message them first.</p>` : ""}
+    ${k.people && k.people.length ? html`<div class="row small" style="margin:6px 0">Find people at ${j.company}:
+      ${k.people.map(p => { const u = safeUrl(p.url); return u ? html`<a class="tag" href="${u}" target="_blank" rel="noopener noreferrer">🔎 ${p.title}</a>` : ""; })}</div>` : ""}
+    ${block("Connection note", `${(k.connect_note || "").length}/300 chars, paste into "Add a note"`, k.connect_note, "connect_note")}
+    ${block("Referral message", "send after they accept, or as InMail", k.referral_dm, "referral_dm")}
+    ${block("Cover note", "for \"Why are you a fit?\" boxes on the application form", k.cover_note, "cover_note")}
+    <div class="row" style="margin-top:6px"><button class="btn sm" data-act="rekit" data-job="${j.id}">↻ Rewrite kit</button>
+      <button class="btn sm ghost" data-act="status" data-status="applied" data-job="${j.id}">✓ Mark applied</button></div>
+  </div>`;
+}
+async function openKit(box, jobId, regenerate = false){
+  if (!box) return;
+  if (box.dataset.open === "kit" && !regenerate){ box.innerHTML = ""; box.dataset.open = ""; return; }
+  box.dataset.open = "kit";
+  box.innerHTML = '<div class="draft muted"><span class="spinner"></span> Loading…</div>';
+  try {
+    let d = await api(`/api/jobs/${jobId}`);
+    if (!d.job.outreach || regenerate){
+      box.innerHTML = '<div class="draft muted row"><span class="spinner"></span> Claude is writing your referral kit (10-40s)…</div>';
+      await post(`/api/jobs/${jobId}/outreach`, {});
+      d = await api(`/api/jobs/${jobId}`);
+    }
+    S.kits = S.kits || {}; S.kits[jobId] = d.job.outreach;
+    box.innerHTML = kitView(d.job).s;
+  } catch (e) {
+    box.innerHTML = html`<div class="draft"><span class="tag flag">Couldn't write the kit</span> ${e.message}</div>`.s; box.dataset.open = "";
+  }
 }
 
 /* ---------------------------------------------------------------- drafts / editor */
@@ -516,10 +557,24 @@ function renderAdd(){
     <input type="file" id="waFile" accept=".txt,.zip" multiple>
     <div class="row" style="margin-top:8px"><button class="btn primary" data-act="uploadwa">Upload & process</button></div>
     <h3 style="margin-top:18px">LinkedIn</h3>
-    <p class="muted small">LinkedIn bans scrapers, so Apply Karo never touches your LinkedIn account. Two safe routes:</p>
-    <ol class="small"><li>Create <b>Job alerts</b> (daily, by email) for “Software Engineer”, “AI Engineer” etc. Apply Karo reads those emails from Gmail every run.</li>
-    <li>For recruiters who post “send CV to xyz@…”: ring the 🔔 bell on their profile, and paste their posts here.</li></ol>
+    <p class="muted small">LinkedIn bans scrapers, so Apply Karo never touches your LinkedIn account. Create <b>Job alerts</b> (daily, by email) for “Software Engineer”, “AI Engineer” etc.: Apply Karo reads them from Gmail every run. For recruiter posts, use the button on the left.</p>
+   </div>
+   <div class="card"><h3>⚡ One-click “Send to Apply Karo”</h3>
+    <p class="muted small">For LinkedIn recruiter posts, productbased.in, Wellfound, Naukri, company career pages, any site. You browse normally; one click sends what you're looking at. No scraping, no bots, no ban risk.</p>
+    <p><b>1.</b> Show your bookmarks bar (<kbd>⌘</kbd><kbd>Shift</kbd><kbd>B</kbd>), then <b>drag this button onto it</b>:</p>
+    <p><a id="clipLink" class="cliplink" href="${raw(esc(clipBookmarklet()))}" title="Drag me to your bookmarks bar" onclick="return false">📥 Apply Karo</a>
+       <button class="btn sm ghost" data-act="copyclip" title="If dragging doesn't work: copy, then create a bookmark and paste this as its URL">or copy the code</button></p>
+    <p><b>2.</b> On any job post or page: <b>select the post text</b> (or select nothing to send the whole page) and click <b>📥 Apply Karo</b>.</p>
+    <p><b>3.</b> A small window shows what will be added. Click <b>Add</b>. It's extracted, scored and drafted within a minute.</p>
+    <p class="muted small">Keep the dashboard running (<code>uv run applykaro serve</code>) while you browse.</p>
    </div></div>`;
+}
+function clipBookmarklet(){
+  // Runs on the page you are viewing; only what you see is sent, to this local app, after you confirm.
+  const code = `(()=>{const s=String(getSelection()).trim();const t=(s.length>40?s:(document.body.innerText||'')).slice(0,15000);`
+    + `const d={t:t,u:location.href,h:document.title};`
+    + `window.open('${location.origin}/clip#'+encodeURIComponent(JSON.stringify(d)),'applykaro','width=600,height=720')})()`;
+  return "javascript:" + code;
 }
 
 /* ---------------------------------------------------------------- insights */
@@ -576,6 +631,14 @@ async function renderSettings(){
    <div class="card"><h3>Telegram chats watched</h3>
      <div id="tgList" class="chips"></div>
      <div class="row" style="margin-top:8px"><button class="btn sm" data-act="loadchats">Show all my groups/channels</button><button class="btn sm primary" data-act="savechats">Save selection</button></div></div>
+   <div class="card"><h3>🤖 Auto-send (optional)</h3>
+     <p class="muted small">When ON, each daily run sends the best application <b>emails</b> for you, without a click. Portal/link jobs are never auto-applied (that would risk your LinkedIn/Wellfound account); they get a referral kit instead. Follow-ups always wait for you.</p>
+     <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="asOn" ${raw(s.auto_send?.enabled ? "checked" : "")} style="width:auto"> <b>Send top matches automatically</b></label>
+     <div class="row">
+       <div class="grow"><label class="lbl" for="asFit">Only if fit score ≥</label><input type="number" id="asFit" min="60" max="100" value="${s.auto_send?.min_fit ?? 80}"></div>
+       <div class="grow"><label class="lbl" for="asMax">At most per day</label><input type="number" id="asMax" min="1" max="20" value="${s.auto_send?.max_per_day ?? 5}"></div></div>
+     <p class="muted small">Always: never two applications to the same company, never a job with red flags (fees, suspicious), resume attached, results listed in the run log and under Pipeline.</p>
+     <button class="btn primary" style="margin-top:6px" data-act="saveauto">Save</button></div>
   </div>`;
 }
 
@@ -624,6 +687,15 @@ const ACTS = {
     if (box) openDraft(box, +el.dataset.job, true);
     else { const wrap = document.createElement("div"); ed.replaceWith(wrap); wrap.dataset.draftbox = el.dataset.job; openDraft(wrap, +el.dataset.job, true).then(() => refreshOverview()); } },
   send: el => sendFrom(el.closest("[data-editor]")),
+  kit: el => { const root = el.closest(".modal") || el.closest("[data-sel]"); openKit($(`[data-draftbox="${el.dataset.job}"]`, root), +el.dataset.job); },
+  rekit: el => openKit(el.closest("[data-draftbox]"), +el.dataset.job, true),
+  copy: async el => { const t = (S.kits?.[el.dataset.job] || {})[el.dataset.key] || el.closest(".kitblock")?.querySelector("pre")?.textContent || "";
+    try { await navigator.clipboard.writeText(t); toast("Copied. Paste it on LinkedIn"); }
+    catch { const pre = el.closest(".kitblock").querySelector("pre"); const r = document.createRange(); r.selectNodeContents(pre);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); toast("Selected. Press ⌘C to copy"); } },
+  copyclip: async () => { const a = $("#clipLink"); try { await navigator.clipboard.writeText(a.getAttribute("href")); toast("Bookmarklet code copied"); } catch { toast("Drag the button to your bookmarks bar instead", true); } },
+  saveauto: async () => { try { await post("/api/settings", {auto_send: {enabled: $("#asOn").checked, min_fit: +$("#asFit").value, max_per_day: +$("#asMax").value}});
+    toast($("#asOn").checked ? "Auto-send ON. It runs after each daily run" : "Auto-send OFF"); } catch (e) { toast(e.message, true); } },
   save: async el => { const ed = el.closest("[data-editor]");
     try { await post(`/api/emails/${el.dataset.id}`, editorVals(ed)); ed.dataset.dirty = ""; toast("Saved"); } catch (e) { toast(e.message, true); } },
   discard: async el => { if (!confirm("Discard this draft?")) return;

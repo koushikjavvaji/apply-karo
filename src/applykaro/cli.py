@@ -21,6 +21,8 @@ def main(argv: list[str] | None = None) -> None:
     sch = sub.add_parser("install-schedule", help="Run daily at 21:15 automatically (macOS launchd)")
     sch.add_argument("--time", default="21:15", help="HH:MM, 24h (default 21:15)")
     sch.add_argument("--dry-run", metavar="PLIST", help="Only write the plist to this path; do not load it")
+    sch.add_argument("--with-dashboard", action="store_true",
+                     help="Also keep the dashboard running in the background from login (so the 📥 bookmark always works)")
     sub.add_parser("uninstall-schedule", help="Remove the daily schedule")
     sub.add_parser("doctor", help="Check what is configured and working")
     args = p.parse_args(argv)
@@ -58,7 +60,7 @@ def main(argv: list[str] | None = None) -> None:
         if args.dry_run:
             schedule.install(hh, mm, plist_path=Path(args.dry_run), load=False)
         else:
-            schedule.install(hh, mm)
+            schedule.install(hh, mm, with_dashboard=args.with_dashboard)
     elif args.cmd == "uninstall-schedule":
         from . import schedule
         schedule.uninstall()

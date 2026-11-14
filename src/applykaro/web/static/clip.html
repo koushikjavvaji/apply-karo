@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send to Apply Karo</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📥</text></svg>">
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--ink:#14171c;--muted:#5d6673;--line:#e2e5ea;--soft:#eef1f5;--accent:#4f46e5;--accent-ink:#fff;--good:#0f7a47;--bad:#c22f3a}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--panel:#161b22;--ink:#e6e9ee;--muted:#9aa4b2;--line:#29303a;--soft:#1d232c;--accent:#8b85ff;--accent-ink:#0e1116;--good:#3ccf8e;--bad:#ff6b76}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;padding:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:640px;margin:0 auto}
+h1{font-size:17px;margin:0 0 4px}.muted{color:var(--muted)}.small{font-size:12px}
+input,textarea{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+textarea{min-height:360px;resize:vertical;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 3px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 16px;border-radius:8px;font:inherit;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn:disabled{opacity:.5;cursor:default}
+.msg{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--soft)}
+.msg.ok{color:var(--good)}.msg.err{color:var(--bad)}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>📥 Send to Apply Karo</h1>
+  <div class="muted small" id="src">Nothing received. Use the 📥 Apply Karo bookmark on a job page.</div>
+  <label for="label">Where from</label>
+  <input id="label" type="text" maxlength="80">
+  <label for="text">What will be added (edit freely: remove other people's posts, comments, sidebar junk)</label>
+  <textarea id="text" placeholder="Select a job post on the page, then click the bookmark."></textarea>
+  <div class="row">
+    <button class="btn primary" id="add">Add & process</button>
+    <button class="btn" id="close">Close</button>
+    <span class="muted small" id="count"></span>
+  </div>
+  <div id="msg"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+let data = null;
+try { data = JSON.parse(decodeURIComponent(location.hash.slice(1) || "null")); } catch {}
+history.replaceState(null, "", location.pathname);  // don't leave the post text in the address bar / history
+if (data && typeof data.t === "string"){
+  let host = ""; try { host = new URL(data.u).host.replace(/^www\./, ""); } catch {}
+  $("#src").textContent = (data.h || "").slice(0, 120) + (host ? "  ·  " + host : "");
+  $("#label").value = host ? `${host}${data.h ? ": " + data.h.slice(0, 50) : ""}`.slice(0, 80) : "clipped";
+  $("#text").value = data.t;
+}
+const upd = () => { $("#count").textContent = $("#text").value.trim().length + " characters"; };
+$("#text").addEventListener("input", upd); upd();
+$("#close").onclick = () => window.close();
+$("#add").onclick = async () => {
+  const t = $("#text").value.trim();
+  if (t.length < 20){ show("Nothing to add yet. Select the job post text on the page and click the bookmark again.", "err"); return; }
+  const url = data && typeof data.u === "string" && /^https?:/i.test(data.u) ? data.u : "";
+  const text = (url ? `Source page: ${url}\n\n` : "") + t;
+  $("#add").disabled = true; $("#add").textContent = "Adding…";
+  try {
+    const r = await fetch("/api/paste", {method: "POST", credentials: "same-origin",
+      headers: {"X-Requested-With": "applykaro", "Content-Type": "application/json"},
+      body: JSON.stringify({text, label: $("#label").value || "clipped"})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || d.detail || r.statusText);
+    show(d.dup && !d.new ? "Already in Apply Karo (seen before)." :
+      "Added ✓ " + (d.processing || d.queued ? "Claude is extracting and scoring it now. It shows up on the dashboard in about a minute." : ""), "ok");
+    $("#add").textContent = "Added"; setTimeout(() => window.close(), 2500);
+  } catch (e) {
+    show("Couldn't add: " + e.message + ". Is the dashboard running? (uv run applykaro serve)", "err");
+    $("#add").disabled = false; $("#add").textContent = "Add & process";
+  }
+};
+function show(m, cls){ const el = $("#msg"); el.className = "msg " + cls; el.textContent = m; }
+</script>
+</body>
+</html>

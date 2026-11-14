@@ -113,9 +113,20 @@ def tx():
         conn.close()
 
 
+MIGRATIONS = [
+    # (table, column, DDL) - additive only, so existing databases upgrade in place
+    ("jobs", "outreach", "ALTER TABLE jobs ADD COLUMN outreach TEXT"),  # json: referral kit for link-apply jobs
+    ("emails", "auto", "ALTER TABLE emails ADD COLUMN auto INTEGER DEFAULT 0"),  # 1 = sent by auto-send, not by a click
+]
+
+
 def init() -> None:
     with tx() as c:
         c.executescript(SCHEMA)
+        for table, col, ddl in MIGRATIONS:
+            cols = {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}
+            if col not in cols:
+                c.execute(ddl)
 
 
 def now() -> str:
@@ -159,6 +170,8 @@ def job_dict(row: sqlite3.Row) -> dict:
     d = dict(row)
     for k in ("skills", "apply_emails", "apply_links", "fit_reasons", "red_flags"):
         d[k] = pj(d.get(k))
+    if "outreach" in d:
+        d["outreach"] = pj(d.get("outreach"), default={}) or None
     return d
 
 

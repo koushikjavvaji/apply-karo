@@ -119,3 +119,63 @@ def update_draft(email_id: int, subject: str | None, body: str | None, to_addr: 
 def discard_draft(email_id: int) -> None:
     with db.tx() as c:
         c.execute("UPDATE emails SET status='discarded' WHERE id=? AND status='draft'", (email_id,))
+
+
+RISKY_FLAG = re.compile(r"(?i)fee|scam|suspicious|fake|pay(ment)? to|deposit|unpaid|bond")
+
+
+def _company_key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+
+
+def auto_send(log=print) -> dict:
+    """Opt-in: send today's best application drafts without a click. Guardrails:
+    fit >= min_fit, at most max_per_day auto-sends per local day, never a second application to a company you've
+    already applied to, never a job with risky red flags, never follow-ups (those stay manual), global daily cap still applies."""
+    from . import config
+    cfg = config.load_settings().get("auto_send") or {}
+    if not cfg.get("enabled"):
+        return {"enabled": False}
+    if not mailer.configured() or not profile_mod.resume_path():
+        log("[auto-send] skipped: Gmail or resume.pdf not set up")
+        return {"enabled": True, "sent": 0, "skipped": "not configured"}
+    with db.tx() as c:
+        done_today = c.execute("SELECT COUNT(*) n FROM emails WHERE auto=1 AND status IN ('sent','sending')"
+                               " AND sent_at >= datetime('now','localtime','start of day','utc')").fetchone()["n"]
+        applied_cos = {_company_key(r["company"]) for r in c.execute(
+            "SELECT DISTINCT j.company FROM jobs j JOIN emails e ON e.job_id=j.id"
+            " WHERE e.kind='application' AND e.status IN ('sent','sending')")}
+        cands = c.execute(
+            "SELECT e.id, j.company, j.role, j.fit_score, j.red_flags FROM emails e JOIN jobs j ON j.id=e.job_id"
+            " WHERE e.kind='application' AND e.status='draft' AND j.status='drafted' AND j.fit_score >= ?"
+            " AND e.created_at >= datetime('now','-2 days') ORDER BY j.fit_score DESC", (cfg["min_fit"],)).fetchall()
+    budget = cfg["max_per_day"] - done_today
+    sent, skipped = [], []
+    for r in cands:
+        if budget <= 0:
+            break
+        key = _company_key(r["company"])
+        if key and key in applied_cos:
+            skipped.append(f"{r['company']}: already applied there")
+            continue
+        flags = db.pj(r["red_flags"])
+        if any(RISKY_FLAG.search(f) for f in flags):
+            skipped.append(f"{r['company']}: red flag")
+            continue
+        try:
+            send_email(r["id"])
+        except Exception as e:  # noqa: BLE001
+            skipped.append(f"{r['company']}: {e}")
+            continue
+        with db.tx() as c:
+            c.execute("UPDATE emails SET auto=1 WHERE id=?", (r["id"],))
+        sent.append(f"{r['role']} @ {r['company']} (fit {r['fit_score']})")
+        applied_cos.add(key)
+        budget -= 1
+    for x in sent:
+        log(f"[auto-send] sent: {x}")
+    for x in skipped:
+        log(f"[auto-send] skipped: {x}")
+    if not sent:
+        log("[auto-send] nothing sent this run")
+    return {"enabled": True, "sent": len(sent), "sent_list": sent, "skipped": skipped}

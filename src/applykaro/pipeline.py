@@ -14,7 +14,7 @@ import threading
 import time
 import traceback
 
-from . import config, db, drafter, extract, mailer, profile as profile_mod, score
+from . import actions, config, db, drafter, extract, mailer, profile as profile_mod, score
 from .sources import telegram, whatsapp
 
 _lock = threading.Lock()
@@ -175,6 +175,8 @@ def _run_locked(sources: list[str] | None, draft: bool, reset_log: bool = True) 
         _stage(stats, "extract_retry", _retry_errors, prev_errors)
         _stage(stats, "score", score.score_pending, log=_log)
         _stage(stats, "draft", drafter.shortlist_and_draft, log=_log, draft=draft)
+        if draft:
+            _stage(stats, "auto_send", actions.auto_send, log=_log)
         if mailer.configured():
             r = _stage(stats, "replies", mailer.check_replies)
             if r is not None:
