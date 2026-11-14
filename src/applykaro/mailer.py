@@ -21,6 +21,16 @@ SMTP_HOST, SMTP_PORT = "smtp.gmail.com", 465
 IMAP_HOST = "imap.gmail.com"
 
 
+def _ssl_ctx() -> ssl.SSLContext:
+    """TLS context with certifi's CA bundle: python.org / uv Pythons on macOS often ship with no CA certs,
+    which fails every Gmail login with CERTIFICATE_VERIFY_FAILED."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:  # noqa: BLE001
+        return ssl.create_default_context()
+
+
 def creds() -> tuple[str, str]:
     user = config.env("GMAIL_ADDRESS")
     pw = config.env("GMAIL_APP_PASSWORD").replace(" ", "")
@@ -59,9 +69,9 @@ def test_connection() -> tuple[bool, str]:
     if not (user and pw):
         return False, "Gmail not configured (GMAIL_ADDRESS / GMAIL_APP_PASSWORD missing in .env)"
     try:
-        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=ssl.create_default_context(), timeout=20) as s:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=_ssl_ctx(), timeout=20) as s:
             s.login(user, pw)
-        m = imaplib.IMAP4_SSL(IMAP_HOST)
+        m = imaplib.IMAP4_SSL(IMAP_HOST, ssl_context=_ssl_ctx())
         m.login(user, pw)
         m.logout()
         return True, f"Gmail OK: SMTP + IMAP login works for {user}"
@@ -97,7 +107,7 @@ def send(to_addr: str, subject: str, body: str, attachment: Path | None = None,
         maintype, subtype = (ctype or "application/octet-stream").split("/", 1)
         msg.add_attachment(attachment.read_bytes(), maintype=maintype, subtype=subtype,
                            filename=attachment.name)
-    with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=ssl.create_default_context(), timeout=30) as s:
+    with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=_ssl_ctx(), timeout=30) as s:
         s.login(user, pw)
         s.send_message(msg)
     return mid
@@ -173,7 +183,7 @@ def body_text(msg: email.message.Message) -> str:
 
 def _imap():
     user, pw = creds()
-    m = imaplib.IMAP4_SSL(IMAP_HOST)
+    m = imaplib.IMAP4_SSL(IMAP_HOST, ssl_context=_ssl_ctx())
     m.login(user, pw)
     return m
 
