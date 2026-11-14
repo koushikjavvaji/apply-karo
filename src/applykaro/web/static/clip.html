@@ -58,7 +58,7 @@ $("#add").onclick = async () => {
   if (t.length < 20){ show("Nothing to add yet. Select the job post text on the page and click the bookmark again.", "err"); return; }
   const url = data && typeof data.u === "string" && /^https?:/i.test(data.u) ? data.u : "";
   const text = (url ? `Source page: ${url}\n\n` : "") + t;
-  $("#add").disabled = true; $("#add").textContent = "Adding… (Claude reads it, up to a minute)";
+  $("#add").disabled = true; $("#add").textContent = "Adding… (AI reads it, up to a minute)";
   try {
     const r = await fetch("/api/paste", {method: "POST", credentials: "same-origin",
       headers: {"X-Requested-With": "applykaro", "Content-Type": "application/json"},
@@ -66,7 +66,7 @@ $("#add").onclick = async () => {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || d.detail || r.statusText);
     show(d.dup && !d.new ? "Already in Apply Karo (seen before)." :
-      "Added ✓ " + (d.processing || d.queued ? "Claude is extracting and scoring it now. It shows up on the dashboard in about a minute." : ""), "ok");
+      "Added ✓ " + (d.processing || d.queued ? "AI is extracting and scoring it now. It shows up on the dashboard in about a minute." : ""), "ok");
     $("#add").textContent = "Added"; setTimeout(() => window.close(), 2500);
   } catch (e) {
     show("Couldn't add: " + e.message + ". Is the dashboard running? (uv run applykaro serve)", "err");

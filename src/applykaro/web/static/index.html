@@ -359,7 +359,7 @@ async function openKit(box, jobId, regenerate = false){
   try {
     let d = await api(`/api/jobs/${jobId}`);
     if (!d.job.outreach || regenerate){
-      box.innerHTML = '<div class="draft muted row"><span class="spinner"></span> Claude is writing your referral kit (10-40s)…</div>';
+      box.innerHTML = '<div class="draft muted row"><span class="spinner"></span> AI is writing your referral kit (10-40s)…</div>';
       await post(`/api/jobs/${jobId}/outreach`, {});
       d = await api(`/api/jobs/${jobId}`);
     }
@@ -383,7 +383,7 @@ function draftEditor(e){
     <div class="row" style="margin-top:8px">
       <button class="btn good" data-act="send" data-id="${e.id}" title="Send (s, or ⌘/Ctrl+Enter in the editor)">Send now</button>
       <button class="btn" data-act="save" data-id="${e.id}">Save</button>
-      ${isF ? "" : html`<button class="btn" data-act="rewrite" data-job="${e.job_id}" title="Ask Claude for a fresh draft">↻ Rewrite</button>`}
+      ${isF ? "" : html`<button class="btn" data-act="rewrite" data-job="${e.job_id}" title="Ask the AI for a fresh draft">↻ Rewrite</button>`}
       <button class="btn ghost" data-act="discard" data-id="${e.id}">Discard</button>
       <span class="muted small grow" style="text-align:right" data-wc>${wc(e.body)} words</span>
     </div></div>`;
@@ -407,7 +407,7 @@ async function openDraft(box, jobId, generate = false){
     let d = await api(`/api/jobs/${jobId}`);
     let draft = d.emails.filter(e => e.status === "draft").pop();
     if (!draft || generate){
-      box.innerHTML = '<div class="draft muted row"><span class="spinner"></span> Claude is writing a tailored email (10-40s)…</div>';
+      box.innerHTML = '<div class="draft muted row"><span class="spinner"></span> AI is writing a tailored email (10-40s)…</div>';
       await post(`/api/jobs/${jobId}/draft`, {});
       d = await api(`/api/jobs/${jobId}`); draft = d.emails.filter(e => e.status === "draft").pop();
       refreshOverview();
@@ -548,7 +548,7 @@ async function renderPipeline(){
 function renderAdd(){
   return html`<div class="grid2">
    <div class="card"><h3>Paste posts</h3>
-    <p class="muted small">Copy job posts from LinkedIn, WhatsApp, anywhere. Paste one or many (separate posts with a line containing <kbd>---</kbd>). Claude extracts, scores and drafts emails.</p>
+    <p class="muted small">Copy job posts from LinkedIn, WhatsApp, anywhere. Paste one or many (separate posts with a line containing <kbd>---</kbd>). The AI extracts, scores and drafts emails.</p>
     <input type="text" id="pasteLabel" placeholder="Where from? e.g. LinkedIn feed, WA: Hyd Jobs" style="margin-bottom:8px" maxlength="80">
     <textarea id="pasteText" placeholder="We're hiring! Backend Engineer (0-2 yrs) at … Send your resume to careers@…"></textarea>
     <div class="row" style="margin-top:8px"><button class="btn primary" data-act="paste">Add & process</button><span class="muted small">⌘/Ctrl+Enter</span></div></div>
