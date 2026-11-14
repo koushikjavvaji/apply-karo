@@ -50,7 +50,8 @@ FOLLOWUP_SYSTEM = """Write a short follow-up (40-70 words) to a job application 
 Plain text, polite, confident, restates the role, and ends with a simple ask.
 You may add ONE more relevant achievement, but ONLY one that is literally in the candidate profile below and not already in
 the original email. NEVER invent links, articles, case studies, projects, offers or events. Only links that appear in the
-profile may be used. No guilt-tripping, no "just checking in", no "bumping this". Sign with the candidate's first name."""
+profile may be used. No guilt-tripping, no "just checking in", no "bumping this".
+Do NOT add a greeting sign-off or signature ("Thanks, <name>"): it is appended automatically."""
 
 
 # ------------------------------------------------------------------ fact guard
@@ -132,6 +133,18 @@ def _signature(prof: dict) -> str:
         if prof.get(k):
             bits.append(prof[k])
     return "\n".join(b for b in bits if b)
+
+
+_SIGNOFF = re.compile(r"(?is)\n\s*(?:thanks|thank you|regards|best regards|best|cheers|sincerely|warm regards)"
+                      r"[ \t]*[,!.]?[ \t]*(?:\n[^\n]{0,60}){0,2}\s*$")
+
+
+def _followup_body(body: str, prof: dict) -> str:
+    """The model's text without any sign-off it added, plus 'Thanks,' and the candidate's full name (never a guessed
+    'first name': for 'Javvaji Venkata Koushik' a model picks the surname)."""
+    body = _SIGNOFF.sub("", _clean_body(body)).rstrip()
+    name = (prof or {}).get("name", "").strip()
+    return body + "\n\nThanks,\n" + name if name else body
 
 
 def _clean_body(body: str) -> str:
@@ -346,7 +359,7 @@ def draft_followups(log=print) -> dict:
             if n_prior >= maxf:  # re-check: a concurrent run may have drafted one meanwhile
                 continue
             c.execute("INSERT INTO emails(job_id, kind, to_addr, subject, body, angle, status, message_id) VALUES(?,?,?,?,?,?,'draft',?)",
-                      (e["job_id"], "followup", e["to_addr"], subj, _clean_body(out["body"]), e["angle"], e["message_id"]))
+                      (e["job_id"], "followup", e["to_addr"], subj, _followup_body(out["body"], prof), e["angle"], e["message_id"]))
         made += 1
     log(f"[followup] {made} follow-up drafts ready")
     return {"followups": made}

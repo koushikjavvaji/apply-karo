@@ -119,9 +119,10 @@ def _dec(v) -> str:
     if not v:
         return ""
     try:
-        return str(make_header(decode_header(v)))
+        out = str(make_header(decode_header(v)))
     except Exception:
-        return str(v)
+        out = str(v)
+    return re.sub(r"\s*\r?\n[ \t]*", " ", out).strip()  # unfold long headers ("Javvaji\r\n Venkata")
 
 
 # zero-width / soft-hyphen padding that LinkedIn & co. stuff into preheaders ("&zwnj;&#847;&nbsp;" x 100)

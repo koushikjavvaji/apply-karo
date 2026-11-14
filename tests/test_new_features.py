@@ -228,3 +228,23 @@ def test_ask_checked_retries_then_strips(monkeypatch, profile):
     out = drafter.ask_checked("sys", "PROMPT", {"type": "object"}, "sonnet", ["body"], "IMPS payouts, 1 year")
     assert "IMPORTANT" in prompts[1] and "fake.dev/x" in prompts[1]   # corrective retry names the bad facts
     assert "9 years" not in out["body"] and "IMPS work is relevant" in out["body"]  # leftover bad sentence removed
+
+
+def test_followup_signoff_uses_full_name():
+    from applykaro.drafter import _followup_body
+    prof = {"name": "Javvaji Venkata Koushik"}
+    for raw in ["Following up on the SDE-1 role. Could we talk this week?\n\nThanks,\nJavvaji",
+                "Following up on the SDE-1 role. Could we talk this week?\n\nBest regards,\nKoushik\n+91-7816061119",
+                "Following up on the SDE-1 role. Could we talk this week?"]:
+        out = _followup_body(raw, prof)
+        assert out == "Following up on the SDE-1 role. Could we talk this week?\n\nThanks,\nJavvaji Venkata Koushik", out
+    # a sentence that merely contains 'thanks' mid-body is kept
+    keep = "Thanks for considering my application for SDE-1. Could we talk this week?"
+    assert _followup_body(keep, prof).startswith(keep)
+
+
+def test_header_unfolding():
+    from applykaro.mailer import _dec
+    assert _dec("Re: SDE-1 Backend | 3,000+ merchants | Javvaji\r\n Venkata Koushik") == \
+        "Re: SDE-1 Backend | 3,000+ merchants | Javvaji Venkata Koushik"
+    assert _dec("=?utf-8?q?Hiring_now?=\r\n =?utf-8?q?_at_Acme?=") == "Hiring now at Acme"
