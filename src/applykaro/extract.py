@@ -80,6 +80,7 @@ Apply contact rules (most important - a wrong email/link wastes the candidate's 
 - Include every address the post says to send a CV to, including cc'd addresses and recruiters' personal gmail ids. Exclude addresses the post says not to use.
 - Telegram posts end with a "Links:" line holding hidden hyperlinks in the order their anchor texts ("Apply here") appear: map them to the jobs in that order.
 - In digests, give each job ONLY its own link/email, never another company's.
+- Exception: when a digest ends with ONE shared link/email for all its jobs ("Referral Link -", "Apply for all:", "Fill this form for any role"), put that shared link/email on EVERY job it covers.
 - Never use group invites (t.me, chat.whatsapp.com, wa.me), Instagram/YouTube/X profiles, "see all jobs" or unsubscribe links as apply links.
 - Job-alert email chunks (LinkedIn/Naukri): the "View job"/"Apply Now" URL is the apply link of the job right above it.
 
@@ -194,7 +195,7 @@ def _same_job(role_a: str, role_b: str, shared_contact: bool) -> bool:
 JUNK_URL = re.compile(
     r"(?i)(t\.me/|telegram\.me/|chat\.whatsapp\.com|wa\.me/|whatsapp\.com/channel|instagram\.com|youtube\.com|youtu\.be|"
     r"facebook\.com|twitter\.com|(?:^|//|\.)x\.com/|linkedin\.com/in/|linkedin\.com/(?:comm/)?jobs/search|"
-    r"linkedin\.com/(?:comm/)?feed|psettings|unsubscribe|/hashtag/)")
+    r"linkedin\.com/(?:comm/)?feed(?!/update/urn)|psettings|unsubscribe|/hashtag/)")
 _TRACKING = re.compile(r"(?i)^(utm_\w+|trackingid|refid|lipi|midtoken|midsig|trk|trkemail|eid|otptoken|fbclid|gclid|"
                        r"igshid|si|src|sid|xp|px|ref_src|mc_cid|mc_eid|_hsenc|_hsmi)$")
 

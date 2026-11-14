@@ -49,6 +49,7 @@ DEFAULT_SETTINGS: dict = {
         "jobalerts-noreply@linkedin.com", "jobs-listings@linkedin.com",
         "messages-noreply@linkedin.com", "notifications-noreply@linkedin.com",
         "naukri", "instahyre", "wellfound", "cutshort",
+        "indeed", "hirist", "foundit", "internshala", "unstop",
     ],
     # LLM: "auto" uses ANTHROPIC_API_KEY if set, else the local `claude` CLI (your subscription)
     "llm_backend": "auto",

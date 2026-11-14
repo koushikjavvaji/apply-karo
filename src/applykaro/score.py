@@ -36,6 +36,7 @@ Score each job 0-100 for the chance this candidate gets shortlisted:
  70-89 strong (minor gaps)
  50-69 plausible stretch
  <50 weak (wrong function, far too senior, unrelated stack)
+Write reasons and red flags TO the candidate in second person ("matches your PreCue voice AI work"); never he/she/his/her.
 Calibration rules:
 - Seniority: compare the job's minimum years with the candidate's. 1 year short is a stretch (50-69), not a reject.
   A 1-2 yr engineer for a '5+ yrs', Senior/Staff/Lead/Manager/Architect role is <35.
