@@ -180,8 +180,28 @@ def test_free_backend_parses_json_and_falls_back_to_gemini(cloud, monkeypatch):
     monkeypatch.setattr(httpx, "post", fake_post)
     out = llm.ask_json("sys", "p", {"type": "object", "required": ["ok"]}, model="sonnet")
     assert out == {"ok": True}
-    assert seen[0][0] == "api.groq.com" and seen[1][0] == "generativelanguage.googleapis.com"
-    assert seen[0][1] == "qwen/qwen3.8-27b" and seen[1][1] == "gemini-flash-latest"  # writing = smart tier
+    # writing tier: Groq qwen -> (rate limited) Groq gpt-oss-120b -> (rate limited) Gemini, no sleeping in between
+    assert [x[:2] for x in seen] == [("api.groq.com", "qwen/qwen3.8-27b"), ("api.groq.com", "openai/gpt-oss-120b"),
+                                     ("generativelanguage.googleapis.com", "gemini-flash-latest")]
+
+
+def test_retry_after_parsed_from_groq_message():
+    assert llm._retry_after("Please try again in 13.192499999s. Need more tokens?", {}) == pytest.approx(13.19, 0.01)
+    assert llm._retry_after("try again in 1m2.5s", {}) == pytest.approx(62.5)
+    assert llm._retry_after("nope", {"retry-after": "7"}) == 7.0
+
+
+def test_rate_limited_posts_stay_new_not_failed(cloud, monkeypatch):
+    from applykaro import extract
+    from conftest import insert_raw
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
+    rid = insert_raw("We're hiring backend engineers at Acme, 0-2 yrs, mail jobs@acme.in, Bangalore", status="new")
+    def limited(*a, **k):
+        raise llm.LLMRateLimited("groq 429: Rate limit reached ... try again in 3s")
+    monkeypatch.setattr(llm, "FAKE", limited)
+    res = extract.extract_pending(log=lambda *_: None)
+    assert res["deferred"] == 1 and res["errors"] == 0
+    assert fetchone("SELECT status FROM raw_posts WHERE id=?", rid)["status"] == "new"
 
 
 def test_free_mode_is_sequential_small_batches_and_lazy_kits(cloud, monkeypatch):

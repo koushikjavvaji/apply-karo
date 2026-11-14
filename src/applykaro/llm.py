@@ -33,8 +33,10 @@ GATEWAY_URL = "https://ai-gateway.vercel.sh"
 FREE_PROVIDERS = [
     # Groq free tier: 1000 requests/day and 8000 tokens/minute PER MODEL, so sorting and writing use
     # different models to get two separate per-minute budgets.
+    # Model lists are tried in order; on a per-minute limit the next model is used at once (separate budget).
     {"name": "groq", "key": "GROQ_API_KEY", "url": "https://api.groq.com/openai/v1",
-     "fast": "openai/gpt-oss-120b", "smart": "qwen/qwen3.8-27b"},
+     "fast": "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b",
+     "smart": "qwen/qwen3.8-27b,openai/gpt-oss-120b"},
     {"name": "gemini", "key": "GEMINI_API_KEY", "url": "https://generativelanguage.googleapis.com/v1beta/openai",
      "fast": "gemini-flash-lite-latest", "smart": "gemini-flash-latest"},
 ]
@@ -119,10 +121,29 @@ def backend() -> str:
     return b
 
 
-def _free_model(p: dict, model: str) -> str:
+def _free_models(p: dict, model: str) -> list[str]:
     tier = "smart" if model in ("sonnet", "opus", "fable") else "fast"
     up = p["name"].upper()
-    return (config.env(f"{up}_MODEL_{tier.upper()}") or config.env(f"FREE_MODEL_{tier.upper()}") or p[tier])
+    raw = config.env(f"{up}_MODEL_{tier.upper()}") or config.env(f"FREE_MODEL_{tier.upper()}") or p[tier]
+    return [m.strip() for m in raw.split(",") if m.strip()]
+
+
+def _free_model(p: dict, model: str) -> str:
+    return _free_models(p, model)[0]
+
+
+_RETRY_IN = re.compile(r"(?i)try again in (?:(\d+)m)?([\d.]+)s")
+
+
+def _retry_after(text: str, headers) -> float:
+    """Seconds the provider asks us to wait ('Please try again in 13.19s' / retry-after header)."""
+    m = _RETRY_IN.search(text or "")
+    if m:
+        return int(m.group(1) or 0) * 60 + float(m.group(2))
+    try:
+        return float(headers.get("retry-after", "")) if headers else 0.0
+    except ValueError:
+        return 0.0
 
 
 def _ask_free(system: str, prompt: str, schema: dict, model: str, timeout: int) -> dict:
@@ -130,9 +151,10 @@ def _ask_free(system: str, prompt: str, schema: dict, model: str, timeout: int) 
     import httpx
 
     errors = []
-    for p in _free_providers():
+    attempts = [(p, m) for p in _free_providers() for m in _free_models(p, model)]
+    for p, m in attempts:
         body = {
-            "model": _free_model(p, model),
+            "model": m,
             "messages": [
                 {"role": "system", "content": system + "\n\nRespond with ONE JSON object only (no prose, no code "
                  "fences) that matches this JSON Schema exactly, including every required key:\n" + json.dumps(schema)},
@@ -160,11 +182,16 @@ def _ask_free(system: str, prompt: str, schema: dict, model: str, timeout: int) 
             except (KeyError, IndexError, ValueError, json.JSONDecodeError) as e:
                 errors.append(LLMError(f"{p['name']}: bad JSON: {str(e)[:120]}"))
                 continue
-        msg = f"{p['name']} {r.status_code}: {r.text[:300]}"
+        msg = f"{p['name']} {m} {r.status_code}: {r.text[:300]}"
         if r.status_code in (401, 403):
             errors.append(LLMFatal(msg))
         elif r.status_code in (429, 500, 502, 503, 529):
-            errors.append(LLMRateLimited(msg))
+            e = LLMRateLimited(msg)
+            e.retry_after = _retry_after(r.text, r.headers)
+            errors.append(e)  # next model/provider has its own per-minute budget: try it right away
+        elif r.status_code in (400, 404) and ("model" in r.text.lower() and ("not found" in r.text.lower()
+                                                                          or "decommission" in r.text.lower())):
+            errors.append(LLMError(msg))  # model retired from the free catalog: try the next one
         else:
             errors.append(LLMError(msg))
     if not errors:
@@ -320,7 +347,9 @@ def ask_json(system: str, prompt: str, schema: dict, model: str = "haiku",
             if attempt == retries or timeouts >= 2:
                 break
             if isinstance(e, LLMRateLimited):
-                time.sleep(20 * (attempt + 1) + random.uniform(0, 10))
+                wait = getattr(e, "retry_after", 0) or 0
+                # provider told us exactly how long (Groq: "try again in 13.2s"); otherwise back off
+                time.sleep(min(wait + 1.0, 45) if wait else 20 * (attempt + 1) + random.uniform(0, 10))
             else:
                 time.sleep(2 * (attempt + 1) + random.uniform(0, 1))
     raise LLMError(f"LLM failed after {retries + 1} attempts: {last}")

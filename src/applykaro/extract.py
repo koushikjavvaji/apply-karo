@@ -341,9 +341,14 @@ def extract_pending(limit: int = 300, log=print) -> dict:
     results = llm.map_parallel(run, batches, workers=4)
     answers: dict[int, dict] = {}
     missing: list[dict] = []
+    rate_limited: set[int] = set()  # failed only because of a provider rate limit: retry next run, never park
     for batch, res in zip(batches, results):
         if isinstance(res, Exception):
-            log(f"[extract] batch of {len(batch)} failed: {res}")
+            log(f"[extract] batch of {len(batch)} failed: {str(res)[:200]}")
+            if isinstance(res, llm.LLMRateLimited) or "rate limit" in str(res).lower() or " 429" in str(res):
+                rate_limited.update(p["id"] for p in batch)
+                if llm.free_mode():
+                    continue  # small re-batches would hit the same per-minute limit; next run picks them up
             missing += batch
             continue
         by_idx = {r.get("idx"): r for r in (res.get("posts") or []) if isinstance(r, dict)}
@@ -360,16 +365,21 @@ def extract_pending(limit: int = 300, log=print) -> dict:
         small = [missing[i:i + 3] for i in range(0, len(missing), 3)]
         for batch, res in zip(small, llm.map_parallel(run, small, workers=4)):
             if isinstance(res, Exception):
+                if isinstance(res, llm.LLMRateLimited) or "rate limit" in str(res).lower() or " 429" in str(res):
+                    rate_limited.update(p["id"] for p in batch)
                 continue
             by_idx = {r.get("idx"): r for r in (res.get("posts") or []) if isinstance(r, dict)}
             for i, p in enumerate(batch):
                 if by_idx.get(i) is not None:
                     answers[p["id"]] = by_idx[i]
 
-    jobs_added = errors = merged = 0
+    jobs_added = errors = merged = deferred = 0
     with db.tx() as c:
         for p in rows:
             r = answers.get(p["id"])
+            if not r and p["id"] in rate_limited:
+                deferred += 1  # stays 'new': the next run extracts it (rate limits are not the post's fault)
+                continue
             if not r:
                 errors += 1
                 c.execute("UPDATE raw_posts SET status='error' WHERE id=?", (p["id"],))
@@ -412,8 +422,9 @@ def extract_pending(limit: int = 300, log=print) -> dict:
                      p["source"], p.get("channel", ""), p.get("url", ""), p.get("posted_at") or datetime.now(timezone.utc).isoformat(),
                      copies))
                 jobs_added += 1
-    log(f"[extract] +{jobs_added} jobs ({merged} merged into existing), {errors} posts errored")
-    return {"posts": len(rows), "jobs": jobs_added, "errors": errors}
+    log(f"[extract] +{jobs_added} jobs ({merged} merged into existing), {errors} posts errored"
+        + (f", {deferred} waiting for the AI rate limit (next run)" if deferred else ""))
+    return {"posts": len(rows), "jobs": jobs_added, "errors": errors, "deferred": deferred}
 
 
 def _num(v):
