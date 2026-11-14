@@ -365,6 +365,7 @@ def extract_pending(limit: int = 300, log=print) -> dict:
         small = [missing[i:i + 3] for i in range(0, len(missing), 3)]
         for batch, res in zip(small, llm.map_parallel(run, small, workers=4)):
             if isinstance(res, Exception):
+                log(f"[extract] retry batch of {len(batch)} failed: {str(res)[:200]}")
                 if isinstance(res, llm.LLMRateLimited) or "rate limit" in str(res).lower() or " 429" in str(res):
                     rate_limited.update(p["id"] for p in batch)
                 continue
