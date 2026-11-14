@@ -172,9 +172,16 @@ def draft_for_job(job_id: int, model: str | None = None) -> dict:
     with db.tx() as c:
         job = c.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
         raw = c.execute("SELECT text FROM raw_posts WHERE id=?", (job["raw_id"],)).fetchone() if job else None
+        done = c.execute("SELECT to_addr FROM emails WHERE job_id=? AND kind='application' AND status IN ('sent','sending')",
+                         (job_id,)).fetchall() if job else []
     if not job:
         raise ValueError(f"job {job_id} not found")
     j = db.job_dict(job)
+    # the same job reposted with a new address: write only to the new one(s); sending would refuse the old address anyway
+    applied = {a.strip().lower() for r in done for a in (r["to_addr"] or "").split(",") if a.strip()}
+    fresh = [a for a in j["apply_emails"] if a.lower() not in applied]
+    if applied and fresh:
+        j["apply_emails"] = fresh
     prompt = (
         f"CANDIDATE PROFILE:\n{profile_mod.compact(prof)}\n\nSIGNATURE TO USE:\n{_signature(prof)}\n\n"
         f"JOB (extracted): {j['role']} at {j['company']} | {j['location']} | exp {j['exp_min']}-{j['exp_max']}"

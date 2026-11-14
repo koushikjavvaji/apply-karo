@@ -248,3 +248,18 @@ def test_header_unfolding():
     assert _dec("Re: SDE-1 Backend | 3,000+ merchants | Javvaji\r\n Venkata Koushik") == \
         "Re: SDE-1 Backend | 3,000+ merchants | Javvaji Venkata Koushik"
     assert _dec("=?utf-8?q?Hiring_now?=\r\n =?utf-8?q?_at_Acme?=") == "Hiring now at Acme"
+
+
+def test_redraft_skips_addresses_already_applied(monkeypatch, profile):
+    from conftest import insert_email, insert_job
+    from applykaro import db
+    jid = insert_job(apply_emails=db.jl(["old@acme.in", "new@acme.in"]))
+    insert_email(jid, to_addr="old@acme.in", status="sent", sent_days_ago=1)
+    monkeypatch.setattr(llm, "FAKE", lambda s, p, sc, m: {"to": "old@acme.in", "subject": "Backend - K",
+                                                          "body": "Hi Acme team, applying for the Backend role. Thanks."})
+    d = drafter.draft_for_job(jid)
+    assert d["to"] == "new@acme.in"
+    # a single-address job drafted again still gets its address (the send guard explains the refusal)
+    jid2 = insert_job(apply_emails=db.jl(["only@acme.in"]))
+    insert_email(jid2, to_addr="only@acme.in", status="sent", sent_days_ago=1)
+    assert drafter.draft_for_job(jid2)["to"] == "only@acme.in"
