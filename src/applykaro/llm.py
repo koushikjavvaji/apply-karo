@@ -4,7 +4,8 @@ Backends:
   - "cli": the local `claude` CLI in headless mode -> uses your Claude subscription, no API key.
   - "api": Anthropic API (set ANTHROPIC_API_KEY in .env).
   - "gateway": Vercel AI Gateway (cloud version; AI_GATEWAY_API_KEY, or the deployment's OIDC token).
-  - "auto": gateway in the cloud / with a gateway key, else api if a key is present, else cli.
+  - "free": no-card free APIs, OpenAI-compatible: Groq (GROQ_API_KEY), then Google Gemini (GEMINI_API_KEY).
+  - "auto": free if a free key is present in the cloud, else gateway in the cloud, else api/cli locally.
 """
 from __future__ import annotations
 
@@ -26,6 +27,15 @@ API_MODELS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5", "opus"
 GATEWAY_MODELS = {"haiku": "anthropic/claude-haiku-5.5", "sonnet": "anthropic/claude-sonnet-5.5",
                   "opus": "anthropic/claude-opus-5.5", "fable": "anthropic/claude-fable-5.2"}
 GATEWAY_URL = "https://ai-gateway.vercel.sh"
+
+# No-card free providers (OpenAI-compatible chat completions). Models are env-overridable because free
+# catalogs change often: FREE_MODEL_FAST / FREE_MODEL_SMART (per provider: GROQ_MODEL_*, GEMINI_MODEL_*).
+FREE_PROVIDERS = [
+    {"name": "groq", "key": "GROQ_API_KEY", "url": "https://api.groq.com/openai/v1",
+     "fast": "openai/gpt-oss-120b", "smart": "openai/gpt-oss-120b"},
+    {"name": "gemini", "key": "GEMINI_API_KEY", "url": "https://generativelanguage.googleapis.com/v1beta/openai",
+     "fast": "gemini-flash-lite-latest", "smart": "gemini-flash-latest"},
+]
 OIDC_TOKEN: dict = {"value": ""}  # set by the web app from the x-vercel-oidc-token request header
 
 # Test hook: tests set this to a callable(system, prompt, schema, model) -> dict
@@ -92,13 +102,72 @@ def _parse_json_text(txt: str) -> dict:
     return out
 
 
+def _free_providers() -> list[dict]:
+    return [p for p in FREE_PROVIDERS if config.env(p["key"])]
+
+
 def backend() -> str:
     b = config.load_settings().get("llm_backend", "auto")
     if b == "auto":
+        if config.CLOUD and _free_providers():
+            return "free"
         if config.CLOUD or config.env("AI_GATEWAY_API_KEY"):
             return "gateway"
         return "api" if config.env("ANTHROPIC_API_KEY") else "cli"
     return b
+
+
+def _free_model(p: dict, model: str) -> str:
+    tier = "smart" if model in ("sonnet", "opus", "fable") else "fast"
+    up = p["name"].upper()
+    return (config.env(f"{up}_MODEL_{tier.upper()}") or config.env(f"FREE_MODEL_{tier.upper()}") or p[tier])
+
+
+def _ask_free(system: str, prompt: str, schema: dict, model: str, timeout: int) -> dict:
+    """OpenAI-compatible JSON call; tries each configured free provider in order (Groq, then Gemini)."""
+    import httpx
+
+    errors = []
+    for p in _free_providers():
+        body = {
+            "model": _free_model(p, model),
+            "messages": [
+                {"role": "system", "content": system + "\n\nRespond with ONE JSON object only (no prose, no code "
+                 "fences) that matches this JSON Schema exactly, including every required key:\n" + json.dumps(schema)},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0.2,
+            "response_format": {"type": "json_object"},
+        }
+        try:
+            r = httpx.post(f"{p['url']}/chat/completions", json=body, timeout=timeout,
+                           headers={"Authorization": f"Bearer {config.env(p['key'])}"})
+        except httpx.TimeoutException as e:
+            errors.append(LLMTimeout(f"{p['name']}: timed out"))
+            continue
+        except httpx.HTTPError as e:
+            errors.append(LLMError(f"{p['name']}: {e}"))
+            continue
+        if r.status_code == 200:
+            try:
+                txt = r.json()["choices"][0]["message"]["content"]
+                return _parse_json_text(txt)
+            except (KeyError, IndexError, ValueError, json.JSONDecodeError) as e:
+                errors.append(LLMError(f"{p['name']}: bad JSON: {str(e)[:120]}"))
+                continue
+        msg = f"{p['name']} {r.status_code}: {r.text[:300]}"
+        if r.status_code in (401, 403):
+            errors.append(LLMFatal(msg))
+        elif r.status_code in (429, 500, 502, 503, 529):
+            errors.append(LLMRateLimited(msg))
+        else:
+            errors.append(LLMError(msg))
+    if not errors:
+        raise LLMFatal("no free AI key configured (GROQ_API_KEY or GEMINI_API_KEY)")
+    # every provider failed: report the most actionable error (rate limit -> retry later; all auth -> fatal)
+    if all(isinstance(e, LLMFatal) for e in errors):
+        raise LLMFatal("; ".join(str(e) for e in errors))
+    raise next((e for e in errors if isinstance(e, LLMRateLimited)), errors[-1])
 
 
 def _gateway_key() -> str:
@@ -216,7 +285,7 @@ def ask_json(system: str, prompt: str, schema: dict, model: str = "haiku",
     if time.time() < _fatal["until"]:
         raise LLMFatal(f"skipped: earlier call failed fatally ({_fatal['msg'][:200]})")
     b = backend()
-    fn = {"api": _ask_api, "gateway": _ask_gateway}.get(b, _ask_cli)
+    fn = {"api": _ask_api, "gateway": _ask_gateway, "free": _ask_free}.get(b, _ask_cli)
     last: Exception | None = None
     timeouts = 0
     for attempt in range(retries + 1):
@@ -252,13 +321,21 @@ def ask_json(system: str, prompt: str, schema: dict, model: str = "haiku",
     raise LLMError(f"LLM failed after {retries + 1} attempts: {last}")
 
 
+def free_mode() -> bool:
+    """Free no-card APIs have small per-minute token limits: callers go sequential and use smaller batches."""
+    try:
+        return backend() == "free"
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def map_parallel(fn, items: list, workers: int = 4) -> list:
     """Run fn over items concurrently; keeps order; exceptions are returned, not raised.
 
     Model calls inside fn are additionally capped by MAX_CONCURRENT, so nesting cannot overload the account."""
     if not items:
         return []
-    workers = max(1, min(workers, len(items)))
+    workers = 1 if free_mode() else max(1, min(workers, len(items)))
     def safe(x):
         try:
             return fn(x)

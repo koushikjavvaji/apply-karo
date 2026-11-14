@@ -286,9 +286,11 @@ def _clean_job(j: dict, raw_text: str, n_jobs: int = 1) -> dict:
 
 def _batches(rows: list[dict]) -> list[list[dict]]:
     out, cur, size = [], [], 0
+    # free no-card APIs allow ~8k tokens/minute: keep each call well under that
+    max_n, max_chars = (5, 7000) if llm.free_mode() else (BATCH, BATCH_CHARS)
     for r in rows:
         n = min(len(r["text"]), POST_CHARS) + 100
-        if cur and (len(cur) >= BATCH or size + n > BATCH_CHARS):
+        if cur and (len(cur) >= max_n or size + n > max_chars):
             out.append(cur)
             cur, size = [], 0
         cur.append(r)

@@ -209,6 +209,10 @@ def shortlist_and_draft(log=print, draft: bool = True) -> dict:
             c.execute("UPDATE jobs SET status='shortlisted', updated_at=datetime('now') WHERE id=?", (r["id"],))
     to_draft = [r["id"] for r in top if r["apply_method"] in ("email", "both")]
     to_kit = [r["id"] for r in top if r["apply_method"] not in ("email", "both")]
+    if llm.free_mode():
+        # free APIs: tight per-minute limits and a 5-minute cloud run. Pre-write only the 3 best emails;
+        # everything else (more emails, all referral kits) is written when you click it in the dashboard.
+        to_draft, to_kit = to_draft[:3], []
     log(f"[draft] shortlisted {len(top)}; drafting {len(to_draft) if draft else 0} emails and"
         f" {len(to_kit) if draft else 0} referral kits ({settings.get('model_smart')})")
     if not draft or not top:

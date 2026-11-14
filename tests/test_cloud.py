@@ -154,3 +154,49 @@ def test_card_required_message_is_clear_and_not_retried_on_haiku(cloud, monkeypa
     with pytest.raises(llm.LLMFatal, match="card on file"):
         llm.ask_json("s", "p", {"type": "object"}, model="sonnet")
     assert calls == ["sonnet"]  # no pointless Haiku retry: the account itself is blocked
+
+
+def test_free_backend_selected_in_cloud_with_groq_key(cloud, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
+    assert llm.backend() == "free" and llm.free_mode()
+    monkeypatch.delenv("GROQ_API_KEY")
+    assert llm.backend() == "gateway"
+
+
+def test_free_backend_parses_json_and_falls_back_to_gemini(cloud, monkeypatch):
+    import httpx
+    monkeypatch.setattr(llm, "FAKE", None)
+    monkeypatch.setattr(llm, "_fatal", {"until": 0.0, "msg": ""})
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
+    monkeypatch.setenv("GEMINI_API_KEY", "gm_test")
+    seen = []
+
+    def fake_post(url, json=None, timeout=None, headers=None):
+        seen.append((url.split("/")[2], json["model"], json["response_format"]["type"]))
+        if "groq" in url:
+            return httpx.Response(429, text="rate limit", request=httpx.Request("POST", url))
+        body = {"choices": [{"message": {"content": '```json\n{"ok": true}\n```'}}]}
+        return httpx.Response(200, json=body, request=httpx.Request("POST", url))
+    monkeypatch.setattr(httpx, "post", fake_post)
+    out = llm.ask_json("sys", "p", {"type": "object", "required": ["ok"]}, model="sonnet")
+    assert out == {"ok": True}
+    assert seen[0][0] == "api.groq.com" and seen[1][0] == "generativelanguage.googleapis.com"
+    assert seen[0][1] == "openai/gpt-oss-120b" and seen[1][1] == "gemini-flash-latest"
+
+
+def test_free_mode_is_sequential_small_batches_and_lazy_kits(cloud, monkeypatch):
+    from applykaro import drafter, extract
+    from conftest import insert_job
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
+    rows = [{"text": "x" * 2000} for _ in range(9)]
+    assert all(len(b) <= 5 and sum(len(r["text"]) for r in b) <= 7000 for b in extract._batches(rows))
+    profile_mod.save_profile({"name": "K", "headline": "h", "total_experience_years": 1, "core_skills": [],
+                              "domains": [], "proof_points": []})
+    calls = []
+    monkeypatch.setattr(llm, "FAKE", lambda s, p, sc, m: calls.append(1) or {
+        "subject": "S", "body": "Hi\n\nThanks,\nK", "angle": "other", "to": "a@b.in"})
+    for i in range(5):
+        insert_job(fit_score=90 - i, company=f"E{i}", apply_emails=[f"hr@e{i}.in"])
+        insert_job(fit_score=80 - i, company=f"L{i}", apply_method="link", apply_emails=[], apply_links=["https://x.com/j"])
+    res = drafter.shortlist_and_draft(log=lambda *_: None)
+    assert res["drafted"] == 3 and res["referral_kits"] == 0 and len(calls) == 3
