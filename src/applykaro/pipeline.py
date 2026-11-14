@@ -239,12 +239,12 @@ def _run_locked(sources: list[str] | None, draft: bool, reset_log: bool = True) 
         blocked = llm_blocked()
         if blocked:
             stats["llm_blocked"] = blocked
-            _log("⚠️  Claude was unavailable during this run (usage limit or logged out): " + blocked[:240]
+            _log("⚠️  Claude was unavailable during this run: " + blocked[:240]
                  + "\n    Nothing is lost: unprocessed posts are retried automatically on the next run.")
         errs =[k for k, v in stats.items() if isinstance(v, dict) and "error" in v]
         errs += [f"collect.{k}" for k, v in (stats.get("collect") or {}).items() if "error" in v]
         _log(f"Done in {time.time() - t0:.0f}s" + (f" with problems in: {', '.join(errs)}" if errs else "")
-             + ". Dashboard: uv run applykaro serve --open")
+             + ("" if config.CLOUD else ". Dashboard: uv run applykaro serve --open"))
     except Exception as e:  # noqa: BLE001  (defensive: stages already isolate their errors)
         stats["fatal"] = str(e)
         _log(f"FATAL: {e}\n{traceback.format_exc()}")

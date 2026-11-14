@@ -231,11 +231,15 @@ def ask_json(system: str, prompt: str, schema: dict, model: str = "haiku",
             _fatal.update(until=time.time() + FATAL_COOLDOWN_S, msg=str(e))
             raise  # retrying cannot fix login/usage-limit problems; surface it now
         except LLMModelUnavailable as e:
-            if model != "haiku":  # free tier / credit: the cheap model usually still works
+            if "customer_verification_required" in str(e):
+                msg = ("AI Gateway needs a card on file to unlock the free monthly credit (no charge unless you buy "
+                       "credits): Vercel dashboard -> AI Gateway -> add card.")
+            elif model != "haiku":  # free tier / credit: the cheap model usually still works
                 return ask_json(system, prompt, schema, model="haiku", retries=retries, timeout=timeout)
-            _fatal.update(until=time.time() + FATAL_COOLDOWN_S,
-                          msg=f"AI Gateway credit used up or not enabled ({e}). It resets with next month's free credit.")
-            raise LLMFatal(_fatal["msg"]) from e
+            else:
+                msg = f"AI Gateway credit used up ({str(e)[:160]}). It comes back with next month's free credit."
+            _fatal.update(until=time.time() + FATAL_COOLDOWN_S, msg=msg)
+            raise LLMFatal(msg) from e
         except Exception as e:  # noqa: BLE001
             last = e
             timeouts += isinstance(e, LLMTimeout)

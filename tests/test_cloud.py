@@ -140,3 +140,17 @@ def test_gateway_out_of_credit_trips_breaker(cloud, monkeypatch):
     with pytest.raises(llm.LLMFatal):
         llm.ask_json("s", "p", {"type": "object"}, model="haiku")
     assert pipeline.llm_blocked()
+
+
+def test_card_required_message_is_clear_and_not_retried_on_haiku(cloud, monkeypatch):
+    monkeypatch.setattr(llm, "FAKE", None)
+    monkeypatch.setattr(llm, "_fatal", {"until": 0.0, "msg": ""})
+    calls = []
+
+    def gw(system, prompt, schema, model, timeout):
+        calls.append(model)
+        raise llm.LLMModelUnavailable("AI Gateway 403: {'type': 'customer_verification_required'}")
+    monkeypatch.setattr(llm, "_ask_gateway", gw)
+    with pytest.raises(llm.LLMFatal, match="card on file"):
+        llm.ask_json("s", "p", {"type": "object"}, model="sonnet")
+    assert calls == ["sonnet"]  # no pointless Haiku retry: the account itself is blocked
