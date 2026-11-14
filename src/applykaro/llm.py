@@ -31,8 +31,10 @@ GATEWAY_URL = "https://ai-gateway.vercel.sh"
 # No-card free providers (OpenAI-compatible chat completions). Models are env-overridable because free
 # catalogs change often: FREE_MODEL_FAST / FREE_MODEL_SMART (per provider: GROQ_MODEL_*, GEMINI_MODEL_*).
 FREE_PROVIDERS = [
+    # Groq free tier: 1000 requests/day and 8000 tokens/minute PER MODEL, so sorting and writing use
+    # different models to get two separate per-minute budgets.
     {"name": "groq", "key": "GROQ_API_KEY", "url": "https://api.groq.com/openai/v1",
-     "fast": "openai/gpt-oss-120b", "smart": "openai/gpt-oss-120b"},
+     "fast": "openai/gpt-oss-120b", "smart": "qwen/qwen3.8-27b"},
     {"name": "gemini", "key": "GEMINI_API_KEY", "url": "https://generativelanguage.googleapis.com/v1beta/openai",
      "fast": "gemini-flash-lite-latest", "smart": "gemini-flash-latest"},
 ]
@@ -107,7 +109,7 @@ def _free_providers() -> list[dict]:
 
 
 def backend() -> str:
-    b = config.load_settings().get("llm_backend", "auto")
+    b = config.env("APPLYKARO_LLM_BACKEND") or config.load_settings().get("llm_backend", "auto")
     if b == "auto":
         if config.CLOUD and _free_providers():
             return "free"
@@ -139,6 +141,9 @@ def _ask_free(system: str, prompt: str, schema: dict, model: str, timeout: int) 
             "temperature": 0.2,
             "response_format": {"type": "json_object"},
         }
+        if "gpt-oss" in body["model"]:
+            body["reasoning_effort"] = "low"  # reasoning tokens count against the per-minute budget
+            body["include_reasoning"] = False
         try:
             r = httpx.post(f"{p['url']}/chat/completions", json=body, timeout=timeout,
                            headers={"Authorization": f"Bearer {config.env(p['key'])}"})
