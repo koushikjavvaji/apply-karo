@@ -239,6 +239,9 @@ def test_followup_signoff_uses_full_name():
         out = _followup_body(raw, prof)
         assert out == "Following up on the SDE-1 role. Could we talk this week?\n\nThanks,\nJavvaji Venkata Koushik", out
     # a sentence that merely contains 'thanks' mid-body is kept
+    assert _followup_body("Hi Paywise team, I remain interested.\n\nThanks,\nJ", prof) == \
+        "Hi Paywise team,\n\nI remain interested.\n\nThanks,\nJavvaji Venkata Koushik"
+    assert _followup_body("Hi Paywise team,\n\nI remain interested.", prof).startswith("Hi Paywise team,\n\nI remain")
     keep = "Thanks for considering my application for SDE-1. Could we talk this week?"
     assert _followup_body(keep, prof).startswith(keep)
 

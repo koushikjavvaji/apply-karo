@@ -51,7 +51,8 @@ Plain text, polite, confident, restates the role, and ends with a simple ask.
 You may add ONE more relevant achievement, but ONLY one that is literally in the candidate profile below and not already in
 the original email. NEVER invent links, articles, case studies, projects, offers or events. Only links that appear in the
 profile may be used. No guilt-tripping, no "just checking in", no "bumping this".
-Do NOT add a greeting sign-off or signature ("Thanks, <name>"): it is appended automatically."""
+Start with a greeting line: "Hi <recruiter first name>," if the original email names one, else "Hi <Company> team,".
+Do NOT end with a sign-off or signature ("Thanks, <name>"): that is appended automatically."""
 
 
 # ------------------------------------------------------------------ fact guard
@@ -143,6 +144,7 @@ def _followup_body(body: str, prof: dict) -> str:
     """The model's text without any sign-off it added, plus 'Thanks,' and the candidate's full name (never a guessed
     'first name': for 'Javvaji Venkata Koushik' a model picks the surname)."""
     body = _SIGNOFF.sub("", _clean_body(body)).rstrip()
+    body = re.sub(r"^((?:Hi|Hello|Dear) [^,\n]{1,60},)[ \t]*\n?[ \t]*(?=\S)", r"\1\n\n", body)  # greeting on its own line
     name = (prof or {}).get("name", "").strip()
     return body + "\n\nThanks,\n" + name if name else body
 
