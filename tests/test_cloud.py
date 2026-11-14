@@ -220,3 +220,14 @@ def test_free_mode_is_sequential_small_batches_and_lazy_kits(cloud, monkeypatch)
         insert_job(fit_score=80 - i, company=f"L{i}", apply_method="link", apply_emails=[], apply_links=["https://x.com/j"])
     res = drafter.shortlist_and_draft(log=lambda *_: None)
     assert res["drafted"] == 3 and res["referral_kits"] == 0 and len(calls) == 3
+
+
+def test_login_page_csp_allows_its_own_form(cloud):
+    """Regression (found by browser testing the live site): the global CSP had form-action 'none', which made
+    browsers silently refuse to submit the login form."""
+    c = client()
+    for r in (c.get("/login"), c.post("/login", data={"password": "x"})):
+        csp = r.headers["content-security-policy"]
+        assert "form-action 'self'" in csp and "form-action 'none'" not in csp
+    login(c)
+    assert "form-action 'none'" in c.get("/").headers["content-security-policy"]  # dashboard stays locked down

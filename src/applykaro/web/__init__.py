@@ -108,6 +108,15 @@ button{margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;backgr
 <input type="hidden" name="next" value="__NEXT__"><button type="submit">Sign in</button>__ERR__</form></body></html>"""
 
 
+# The dashboard's CSP forbids form submissions entirely (form-action 'none'); the login page is the one place
+# that needs a real <form>, so it gets its own policy allowing a POST back to this same origin only.
+LOGIN_CSP = CSP.replace("form-action 'none'", "form-action 'self'")
+
+
+def _login_html(body: str, status: int = 200) -> HTMLResponse:
+    return HTMLResponse(body, status_code=status, headers={"Content-Security-Policy": LOGIN_CSP})
+
+
 def _safe_next(n: str) -> str:
     return n if n.startswith("/") and not n.startswith("//") and "\\" not in n else "/"
 
@@ -115,7 +124,7 @@ def _safe_next(n: str) -> str:
 @app.get("/login")
 def login_page(next: str = "/"):
     from html import escape
-    return HTMLResponse(LOGIN_PAGE.replace("__NEXT__", escape(_safe_next(next))).replace("__ERR__", ""))
+    return _login_html(LOGIN_PAGE.replace("__NEXT__", escape(_safe_next(next))).replace("__ERR__", ""))
 
 
 @app.post("/login")
@@ -128,8 +137,8 @@ async def login_submit(request: Request):
     expected = config.env("APP_PASSWORD")
     if not expected or not hmac.compare_digest(pw.encode(), expected.encode()):
         time.sleep(1.0)  # slow down guessing
-        return HTMLResponse(LOGIN_PAGE.replace("__NEXT__", escape(nxt)).replace(
-            "__ERR__", '<div class="err">Wrong password.</div>'), status_code=401)
+        return _login_html(LOGIN_PAGE.replace("__NEXT__", escape(nxt)).replace(
+            "__ERR__", '<div class="err">Wrong password.</div>'), 401)
     resp = RedirectResponse(nxt, status_code=303)
     resp.set_cookie(SESSION_COOKIE, _make_session(), max_age=SESSION_DAYS * 86400, httponly=True,
                     secure=True, samesite="lax", path="/")
