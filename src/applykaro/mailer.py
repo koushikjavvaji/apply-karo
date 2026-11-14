@@ -367,6 +367,26 @@ def _before(a: str, b: str | None, slack_min: int = 10) -> bool:
         return False
 
 
+_UID_RE = re.compile(rb"UID (\d+)")
+
+
+def _fetch_headers(m, uids: list[bytes], chunk: int = 200):
+    """Yield (uid, header Message) using one IMAP round trip per `chunk` messages (one per message is very slow
+    from India: ~250 ms each, minutes for a busy inbox)."""
+    fields = "(UID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE IN-REPLY-TO REFERENCES)])"
+    for i in range(0, len(uids), chunk):
+        part = uids[i:i + chunk]
+        typ, data = m.uid("fetch", b",".join(part), fields)
+        if typ != "OK" or not data:
+            continue
+        for item in data:
+            if not isinstance(item, tuple) or len(item) < 2:
+                continue
+            mu = _UID_RE.search(item[0])
+            if mu:
+                yield mu.group(1), email.message_from_bytes(item[1])
+
+
 def check_replies(days: int = 30) -> dict:
     """Match inbox messages to emails we sent (by thread headers or sender address)."""
     if not configured():
@@ -397,14 +417,9 @@ def check_replies(days: int = 30) -> dict:
     m = _imap()
     try:
         m.select("INBOX", readonly=True)
-        for uid in _search(m, f"(SINCE {since})")[-1500:]:
+        todo = [u for u in _search(m, f"(SINCE {since})")[-1500:] if f"inbox:{u.decode()}" not in seen]
+        for uid, hdr in _fetch_headers(m, todo):
             key = f"inbox:{uid.decode()}"
-            if key in seen:
-                continue
-            typ, data = m.uid("fetch", uid, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE IN-REPLY-TO REFERENCES)])")
-            if typ != "OK" or not data or not isinstance(data[0], tuple):
-                continue
-            hdr = email.message_from_bytes(data[0][1])
             frm_addr = email.utils.parseaddr(_dec(hdr["From"]))[1].lower()
             if frm_addr and frm_addr == me:
                 continue  # our own mail (cc to self, sent copies)

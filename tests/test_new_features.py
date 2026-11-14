@@ -204,3 +204,27 @@ def test_clearly_better_new_job_bumps_weakest(monkeypatch, profile):
     assert fetchone("SELECT status FROM jobs WHERE id=?", star)["status"] == "shortlisted"
     assert fetchone("SELECT status FROM jobs WHERE id=?", a)["status"] == "new"
     assert len(fetchall("SELECT id FROM jobs WHERE status='shortlisted'")) == 2
+
+
+# ------------------------------------------------------------------ fact guard (found in live testing)
+
+def test_fact_guard_flags_invented_link_and_wrong_years():
+    src = ("Experience: 1.0 years. IMPS payout platform for 3,000+ merchants at 280ms p99. "
+           "Portfolio https://koushikjavvaji.vercel.app GitHub github.com/koushikjavvaji")
+    bad = drafter.unsupported_facts(
+        "SDE-1 Backend | 1.5 yrs payouts. See my case study https://koushikjavvaji.vercel.app/payout-case-study "
+        "and https://koushikjavvaji.vercel.app. 3,000+ merchants, 280ms p99, 1 year.", src)
+    assert "link koushikjavvaji.vercel.app/payout-case-study" in bad and "number 1.5" in bad
+    assert not any(b.endswith("koushikjavvaji.vercel.app") or b in ("number 3000", "number 280", "number 1") for b in bad)
+
+
+def test_ask_checked_retries_then_strips(monkeypatch, profile):
+    outs = iter([
+        {"body": "Hi. I published a case study at https://fake.dev/x. I have 9 years. Thanks."},
+        {"body": "Hi. Still 9 years of Java. My IMPS work is relevant. Thanks."},
+    ])
+    prompts = []
+    monkeypatch.setattr(llm, "FAKE", lambda s, p, sc, m: prompts.append(p) or next(outs))
+    out = drafter.ask_checked("sys", "PROMPT", {"type": "object"}, "sonnet", ["body"], "IMPS payouts, 1 year")
+    assert "IMPORTANT" in prompts[1] and "fake.dev/x" in prompts[1]   # corrective retry names the bad facts
+    assert "9 years" not in out["body"] and "IMPS work is relevant" in out["body"]  # leftover bad sentence removed

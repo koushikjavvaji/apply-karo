@@ -192,10 +192,14 @@ class FakeIMAP:
         if cmd == "fetch":
             uid, spec = args
             self.fetches.append((uid, spec))
-            raw = self.messages[int(uid)]
-            if "HEADER.FIELDS" in spec:
-                raw = raw.split(b"\r\n\r\n", 1)[0].split(b"\n\n", 1)[0] + b"\r\n\r\n"
-            return "OK", [(f"{int(uid)} (UID {int(uid)} BODY[] {{{len(raw)}}}".encode(), raw), b")"]
+            ids = uid.split(b",") if isinstance(uid, bytes) else str(uid).split(",")  # real IMAP accepts uid sets
+            out = []
+            for one in ids:
+                raw = self.messages[int(one)]
+                if "HEADER.FIELDS" in spec:
+                    raw = raw.split(b"\r\n\r\n", 1)[0].split(b"\n\n", 1)[0] + b"\r\n\r\n"
+                out += [(f"{int(one)} (UID {int(one)} BODY[] {{{len(raw)}}}".encode(), raw), b")"]
+            return "OK", out
         raise AssertionError(f"unexpected IMAP command {cmd}")
 
     def logout(self):

@@ -34,7 +34,8 @@ Hard rules:
   no cover letter, mention a code) - these posts filter on it.
 - Subject (< 80 chars): if the post gives a full template ("AI Engineer - <your name> - <github link>"), fill it exactly with the
   candidate's details and nothing else. If it only asks to mention a code/keyword ("mention Backend-JP in subject"), start the subject
-  with that code, then " | " and a specific line. Otherwise e.g. "SDE-1 Backend | 1.5 yrs payouts @ Pine Labs | Name".
+  with that code, then " | " and a specific line. Otherwise "<exact role> | <one real proof point from the profile> | <name>".
+  Every number in the subject must come from the profile (years of experience exactly as given there).
   Never leave <placeholders> unfilled.
 - BANNED phrases: "I hope this email finds you well", "I am writing to express", "passionate", "esteemed organization", "kindly",
   "dear sir/madam", "I came across", "I'm excited to apply", "perfect fit", "thrilled"."""
@@ -46,8 +47,83 @@ FOLLOWUP_SCHEMA = {
 }
 
 FOLLOWUP_SYSTEM = """Write a short follow-up (40-70 words) to a job application email that got no reply.
-Plain text, polite, confident, adds ONE new relevant detail or link not in the original, restates the role, and ends with a simple ask.
-No guilt-tripping, no "just checking in", no "bumping this". Sign with the candidate's first name."""
+Plain text, polite, confident, restates the role, and ends with a simple ask.
+You may add ONE more relevant achievement, but ONLY one that is literally in the candidate profile below and not already in
+the original email. NEVER invent links, articles, case studies, projects, offers or events. Only links that appear in the
+profile may be used. No guilt-tripping, no "just checking in", no "bumping this". Sign with the candidate's first name."""
+
+
+# ------------------------------------------------------------------ fact guard
+# Free and paid models both occasionally "improve" an email with facts that aren't true (a made-up case-study link,
+# "1.5 yrs" for 1 year). Every number and link in generated text must appear in the resume/profile/post/original mail.
+_URL = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>()\"']+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|in|io|ai|dev|app|co|org|net|me)(?:/[^\s<>()\"']*)?")
+_NUM = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _norm_url(u: str) -> str:
+    u = re.sub(r"(?i)^https?://", "", u.strip().rstrip(".,;:!?)\u2019'\""))
+    u = re.sub(r"(?i)^www\.", "", u)
+    return u.rstrip("/").lower()
+
+
+def _norm_num(n: str) -> str:
+    n = n.replace(",", "")
+    return n[:-2] if n.endswith(".0") else n
+
+
+def _facts(text: str) -> tuple[set[str], set[str]]:
+    text = (text or "").replace("\u2011", "-").replace("\u2010", "-").replace("\u2013", "-")
+    urls = {_norm_url(u) for u in _URL.findall(text)}
+    stripped = _URL.sub(" ", text)
+    nums = {_norm_num(n) for n in _NUM.findall(stripped)}
+    return urls, nums
+
+
+def unsupported_facts(generated: str, sources: str) -> list[str]:
+    """Links/numbers in `generated` that appear nowhere in `sources`."""
+    g_urls, g_nums = _facts(generated)
+    s_urls, s_nums = _facts(sources)
+    s_text = (sources or "").lower()
+    bad = [f"link {u}" for u in sorted(g_urls) if u not in s_urls and u not in s_text]
+    bad += [f"number {n}" for n in sorted(g_nums) if n not in s_nums]
+    return bad
+
+
+def _drop_bad_sentences(text: str, bad: list[str]) -> str:
+    """Last resort: remove any sentence/line that still contains an unsupported link or number."""
+    tokens = [b.split(" ", 1)[1] for b in bad]
+    out_lines = []
+    for line in text.split("\n"):
+        parts = re.split(r"(?<=[.!?])\s+", line)
+        keep = []
+        for sent in parts:
+            u, n = _facts(sent)
+            if any(t in u or t in n for t in tokens):
+                continue
+            keep.append(sent)
+        if keep or not line.strip():
+            out_lines.append(" ".join(keep))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines)).strip()
+
+
+def ask_checked(system: str, prompt: str, schema: dict, model: str, fields: list[str], sources: str) -> dict:
+    """ask_json + fact guard: one corrective retry, then strip any sentence that is still unsupported."""
+    out = llm.ask_json(system, prompt, schema, model=model)
+    bad = unsupported_facts("\n".join(str(out.get(f, "")) for f in fields), sources)
+    if not bad:
+        return out
+    retry = (prompt + "\n\nIMPORTANT: your previous draft contained facts that are NOT in the profile or the post: "
+             + ", ".join(bad) + ". Rewrite it using ONLY numbers and links that appear above. Do not invent anything.")
+    out = llm.ask_json(system, retry, schema, model=model)
+    bad = unsupported_facts("\n".join(str(out.get(f, "")) for f in fields), sources)
+    for f in fields:
+        if bad and isinstance(out.get(f), str):
+            out[f] = _drop_bad_sentences(out[f], bad)
+    return out
+
+
+def _sources(prof: dict, *extra: str) -> str:
+    return "\n".join([profile_mod.compact(prof), prof.get("_resume_text", ""), _signature(prof), *extra])
 
 
 def _signature(prof: dict) -> str:
@@ -93,7 +169,8 @@ def draft_for_job(job_id: int, model: str | None = None) -> dict:
         f"Why it fits (scorer): {'; '.join(j['fit_reasons'])}\n\n"
         f"ORIGINAL POST (for names, tone, and instructions):\n{(raw['text'] if raw else '')[:3000]}"
     )
-    out = llm.ask_json(SYSTEM, prompt, EMAIL_SCHEMA, model=model or settings.get("model_smart", "opus"))
+    out = ask_checked(SYSTEM, prompt, EMAIL_SCHEMA, model or settings.get("model_smart", "opus"), ["subject", "body"],
+                      _sources(prof, raw["text"] if raw else "", json.dumps(j, default=str)))
     to = out.get("to", "").strip().lower()
     if to not in j["apply_emails"]:
         to = j["apply_emails"][0] if j["apply_emails"] else ""
@@ -163,7 +240,9 @@ def draft_outreach(job_id: int, model: str | None = None) -> dict:
         f" | skills: {', '.join(j['skills'])}\nSummary: {j['summary']}\nApply link: {(j['apply_links'] or [''])[0]}\n"
         f"Why it fits: {'; '.join(j['fit_reasons'])}\n\nORIGINAL POST:\n{(raw['text'] if raw else '')[:3000]}"
     )
-    out = llm.ask_json(OUTREACH_SYSTEM, prompt, OUTREACH_SCHEMA, model=model or settings.get("model_smart", "opus"))
+    out = ask_checked(OUTREACH_SYSTEM, prompt, OUTREACH_SCHEMA, model or settings.get("model_smart", "opus"),
+                      ["connect_note", "referral_dm", "cover_note"],
+                      _sources(prof, raw["text"] if raw else "", json.dumps(j, default=str)))
     note = " ".join(out["connect_note"].split())
     if len(note) > 300:  # LinkedIn rejects longer notes: cut at the last sentence that fits
         cut = note[:297]
@@ -252,10 +331,11 @@ def draft_followups(log=print) -> dict:
     made = 0
     for e in latest.values():
         try:
-            out = llm.ask_json(
+            out = ask_checked(
                 FOLLOWUP_SYSTEM,
                 f"CANDIDATE:\n{profile_mod.compact(prof) if prof else ''}\n\nORIGINAL EMAIL (subject: {e['subject']}):\n{e['body']}",
-                FOLLOWUP_SCHEMA, model=settings.get("model_fast", "haiku"))
+                FOLLOWUP_SCHEMA, settings.get("model_fast", "haiku"), ["body"],
+                _sources(prof, e["subject"] or "", e["body"] or "") if prof else (e["body"] or ""))
         except Exception as ex:  # noqa: BLE001
             log(f"[followup] failed for job {e['job_id']}: {ex}")
             continue
