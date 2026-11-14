@@ -208,7 +208,7 @@ function go(t){
   if (location.hash !== "#" + t) history.pushState(null, "", "#" + t);
   S.tab = t; S.sel = -1; closeModal(true); render();
 }
-function onNav(){ const t = tabFromHash(); if (t !== S.tab){ S.tab = t; S.sel = -1; render(); } }
+function onNav(){ const t = tabFromHash(); if (t !== S.tab){ closeModal(); S.tab = t; S.sel = -1; render(); } }
 window.addEventListener("hashchange", onNav); window.addEventListener("popstate", onNav);
 
 async function refreshOverview(){
