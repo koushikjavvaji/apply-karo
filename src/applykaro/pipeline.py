@@ -134,7 +134,7 @@ def _retry_errors(ids: list[int]) -> dict:
     with db.tx() as c:
         c.execute(f"UPDATE raw_posts SET status='new' WHERE status='error' AND id IN ({marks})", ids)
     _log(f"[extract] retrying {len(ids)} posts that failed in an earlier run")
-    res = extract.extract_pending(log=_log)
+    res = extract.extract_pending(log=_log, deadline=STATE.get("deadline"))
     if llm_blocked():
         # Claude itself was unavailable (usage limit / logged out): not the posts' fault, keep them for next run
         with db.tx() as c:
@@ -225,7 +225,7 @@ def _run_locked(sources: list[str] | None, draft: bool, reset_log: bool = True) 
         if srcs:
             _log(f"[collect] sources: {', '.join(srcs)}")
         stats["collect"] = collect(srcs)
-        _stage(stats, "extract", extract.extract_pending, log=_log)
+        _stage(stats, "extract", extract.extract_pending, log=_log, deadline=STATE.get("deadline"))
         _stage(stats, "extract_retry", _retry_errors, prev_errors)
         _stage(stats, "score", score.score_pending, log=_log)
         _stage(stats, "draft", drafter.shortlist_and_draft, log=_log, draft=draft)

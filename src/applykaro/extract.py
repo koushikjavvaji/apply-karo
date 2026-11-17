@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import time
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -324,7 +325,13 @@ def _extras(j: dict) -> str:
     return " | ".join(b.strip() for b in bits if b and b.strip())
 
 
-def extract_pending(limit: int = 300, log=print) -> dict:
+class _OutOfTime(Exception):
+    """The cloud run's time budget is used up: the batch was not attempted and stays queued for the next run."""
+
+
+def extract_pending(limit: int = 300, log=print, deadline: float | None = None) -> dict:
+    """deadline (epoch seconds, cloud only): stop starting AI calls once it passes. Finished batches are still
+    saved and the rest stay 'new' for the next run, so a big backlog can never time out the whole run unsaved."""
     settings = config.load_settings()
     with db.tx() as c:
         rows = [dict(r) for r in c.execute(
@@ -336,13 +343,21 @@ def extract_pending(limit: int = 300, log=print) -> dict:
     log(f"[extract] {len(rows)} posts in {len(batches)} batches ({model})")
 
     def run(batch):
-        return llm.ask_json(SYSTEM, _fmt(batch), SCHEMA, model=model)
+        if deadline is None:
+            return llm.ask_json(SYSTEM, _fmt(batch), SCHEMA, model=model)
+        left = deadline - time.time()
+        if left < 15:
+            raise _OutOfTime()
+        return llm.ask_json(SYSTEM, _fmt(batch), SCHEMA, model=model, retries=1, timeout=int(min(60, left)))
 
     results = llm.map_parallel(run, batches, workers=4)
     answers: dict[int, dict] = {}
     missing: list[dict] = []
     rate_limited: set[int] = set()  # failed only because of a provider rate limit: retry next run, never park
     for batch, res in zip(batches, results):
+        if isinstance(res, _OutOfTime):
+            rate_limited.update(p["id"] for p in batch)  # not attempted: stays 'new' for the next run
+            continue
         if isinstance(res, Exception):
             log(f"[extract] batch of {len(batch)} failed: {str(res)[:200]}")
             if isinstance(res, llm.LLMRateLimited) or "rate limit" in str(res).lower() or " 429" in str(res):
@@ -360,10 +375,15 @@ def extract_pending(limit: int = 300, log=print) -> dict:
     fatal = next((r for r in results if isinstance(r, llm.LLMFatal)), None)
     if missing and fatal:
         log(f"[extract] stopping: {fatal}")
+    elif missing and deadline is not None and time.time() > deadline - 15:
+        rate_limited.update(p["id"] for p in missing)  # no time left for the small-batch retry: next run
     elif missing:  # second chance in small batches (model skipped an idx, or a whole call failed)
         log(f"[extract] retrying {len(missing)} posts in small batches")
         small = [missing[i:i + 3] for i in range(0, len(missing), 3)]
         for batch, res in zip(small, llm.map_parallel(run, small, workers=4)):
+            if isinstance(res, _OutOfTime):
+                rate_limited.update(p["id"] for p in batch)
+                continue
             if isinstance(res, Exception):
                 log(f"[extract] retry batch of {len(batch)} failed: {str(res)[:200]}")
                 if isinstance(res, llm.LLMRateLimited) or "rate limit" in str(res).lower() or " 429" in str(res):
@@ -424,7 +444,7 @@ def extract_pending(limit: int = 300, log=print) -> dict:
                      copies))
                 jobs_added += 1
     log(f"[extract] +{jobs_added} jobs ({merged} merged into existing), {errors} posts errored"
-        + (f", {deferred} waiting for the AI rate limit (next run)" if deferred else ""))
+        + (f", {deferred} queued for the next run (AI rate/time limit)" if deferred else ""))
     return {"posts": len(rows), "jobs": jobs_added, "errors": errors, "deferred": deferred}
 
 

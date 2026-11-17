@@ -55,3 +55,16 @@ def test_extract_pending_with_fake_llm_creates_job():
     assert job["apply_emails"] == '["careers@razorpay.com"]'
     assert job["apply_method"] == "email"
     assert fetchone("SELECT status FROM raw_posts")["status"] == "extracted"
+
+
+def test_extract_past_deadline_keeps_posts_queued_instead_of_erroring():
+    # cloud: a backlog bigger than the time budget must not time out the whole run unsaved or park posts as errors
+    import time
+    extract.ingest([item(POST, "tg:1:1")])
+
+    def fake(system, prompt, schema, model):
+        raise AssertionError("no AI call may start once the deadline has passed")
+    llm.FAKE = fake
+    res = extract.extract_pending(log=lambda *_: None, deadline=time.time() - 1)
+    assert res["deferred"] == 1 and res["errors"] == 0
+    assert fetchone("SELECT status FROM raw_posts")["status"] == "new"
