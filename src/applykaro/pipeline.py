@@ -25,6 +25,7 @@ LOCK_FILE = config.DATA / "run.lock"
 # Cloud (Vercel) functions get at most 300 s on the Hobby plan: stop starting new stages after this budget
 # and let the next run continue (everything is resumable: posts stay 'new', jobs stay unscored).
 CLOUD_BUDGET_S = 230
+EXTRACT_RESERVE_S = 100  # of the budget, kept free for scoring/drafting after extraction
 
 
 def _log(msg: str) -> None:
@@ -225,7 +226,10 @@ def _run_locked(sources: list[str] | None, draft: bool, reset_log: bool = True) 
         if srcs:
             _log(f"[collect] sources: {', '.join(srcs)}")
         stats["collect"] = collect(srcs)
-        _stage(stats, "extract", extract.extract_pending, log=_log, deadline=STATE.get("deadline"))
+        # cloud: stop extracting early enough that scoring the new jobs still fits before the function is killed
+        # (a run killed mid-stage leaves a stale lock that blocks every run for 6 minutes)
+        dl = STATE.get("deadline")
+        _stage(stats, "extract", extract.extract_pending, log=_log, deadline=dl - EXTRACT_RESERVE_S if dl else None)
         _stage(stats, "extract_retry", _retry_errors, prev_errors)
         _stage(stats, "score", score.score_pending, log=_log)
         _stage(stats, "draft", drafter.shortlist_and_draft, log=_log, draft=draft)
