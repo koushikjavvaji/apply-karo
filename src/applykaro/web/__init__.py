@@ -94,14 +94,15 @@ def _session_ok(value: str | None) -> bool:
 
 LOGIN_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Apply Karo · Sign in</title>
-<style>:root{--bg:#f5f6f8;--panel:#fff;--ink:#14171c;--muted:#5d6673;--line:#e2e5ea;--accent:#4f46e5;--bad:#c22f3a}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--panel:#161b22;--ink:#e6e9ee;--muted:#9aa4b2;--line:#29303a;--accent:#8b85ff;--bad:#ff6b76}}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);
-font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;padding:16px}
-form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;width:100%;max-width:340px}
-h1{font-size:20px;margin:0 0 4px}h1 span{color:var(--accent)}p{color:var(--muted);margin:0 0 16px;font-size:13px}
+<style>:root{--bg:#f7f7f5;--panel:#fff;--ink:#1d1d1b;--muted:#686863;--line:#e4e4df;--btn:#262624;--btn-ink:#fff;--bad:#9f3030}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--panel:#1e1e1e;--ink:#e8e8e6;--muted:#9b9b96;--line:#2e2e2d;--btn:#e8e8e6;--btn-ink:#161616;--bad:#d98b87}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);padding:16px;
+font:15px/1.5 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+form{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:28px 26px;width:100%;max-width:350px}
+h1{font-size:21px;letter-spacing:-.02em;margin:0 0 4px}h1 span{color:var(--muted);font-weight:600}p{color:var(--muted);margin:0 0 18px;font-size:13.5px}
 input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
-button{margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+input:focus{outline:2px solid var(--muted);outline-offset:1px}
+button{margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;background:var(--btn);color:var(--btn-ink);font:inherit;font-weight:600;cursor:pointer}
 .err{color:var(--bad);font-size:13px;margin-top:10px}</style></head><body>
 <form method="post" action="/login"><h1>Apply <span>Karo</span></h1><p>Your private job dashboard.</p>
 <input type="password" name="password" placeholder="Password" autofocus autocomplete="current-password" required>
