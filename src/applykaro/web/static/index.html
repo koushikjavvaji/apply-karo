@@ -76,7 +76,7 @@ textarea{min-height:200px;resize:vertical;font:13px/1.6 ui-monospace,SFMono-Regu
 .hero{border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:14px;background:var(--panel)}
 .hero h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
 .hero p{margin:4px 0 0;color:var(--muted)}
-.funnel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.funnel{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px}
 .step{display:block;text-align:left;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 13px;cursor:pointer}
 .step:hover{border-color:var(--muted)}
 .step b{display:block;font-size:24px;line-height:1.1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
@@ -124,6 +124,8 @@ tbody tr{cursor:pointer;transition:background .12s}tbody tr:hover td,tbody tr.se
 .lane.l-replied{--c:var(--warn)}.lane.l-interview{--c:var(--good)}.lane.l-rejected{--c:var(--bad)}
 .lane h4{display:flex;justify-content:space-between;align-items:center;margin:2px 4px 10px;font-size:13px}
 .lane h4 span{background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);border-radius:99px;padding:0 9px;font-size:12px}
+.offers{border-left:3px solid var(--good);margin-bottom:16px}.offers h3{margin:0 0 4px;color:var(--good)}
+.offer{display:flex;gap:12px;align-items:flex-start;padding:12px 0 4px;cursor:pointer}.offer>div{min-width:0}.offer p{margin:4px 0 0;white-space:pre-line}
 .lane-body{max-height:62vh;overflow:auto;scrollbar-width:thin;padding-right:2px}
 .pcard{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;margin-bottom:8px;cursor:pointer;box-shadow:none;background:var(--panel)}
 .pcard:hover{border-color:var(--c)}.pcard>div{min-width:0}
@@ -330,12 +332,12 @@ async function render(){
 
 function heroRow(){
   const c = S.ov.counts || {}, n = k => c[k] || 0;
-  const interviews = n("interview") + n("offer"), replied = n("replied") + interviews + n("rejected"), applied = n("applied") + replied;
+  const offers = n("offer"), interviews = n("interview"), replied = n("replied") + interviews + offers + n("rejected"), applied = n("applied") + replied;
   const hour = new Date().getHours(), hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const step = (label, value, tab) => html`<button class="step" data-act="tab" data-tab="${tab}"><b>${value}</b><small>${label}</small><span class="meter"><u data-w="${applied ? Math.round(100 * value / applied) : 0}"></u></span></button>`;
   return html`<section class="hero"><h1>${hello}</h1>
-    <p>${interviews ? `${interviews} ${interviews === 1 ? "company" : "companies"} at the interview stage. Keep going.` : applied ? "Applications are out. Replies show up in Pipeline." : "Let's send your first application."}</p>
-    <div class="funnel">${step("Applications tracked", applied, "pipeline")}${step("Got a response", replied, "pipeline")}${step("Interview stage", interviews, "pipeline")}${step("Rejected", n("rejected"), "pipeline")}</div></section>`;
+    <p>${offers ? `You have ${offers === 1 ? "an offer" : offers + " offers"}. Congratulations!` : interviews ? `${interviews} ${interviews === 1 ? "company" : "companies"} at the interview stage. Keep going.` : applied ? "Applications are out. Replies show up in Pipeline." : "Let's send your first application."}</p>
+    <div class="funnel">${step("Applications tracked", applied, "pipeline")}${step("Got a response", replied, "pipeline")}${step("Interview stage", interviews, "pipeline")}${step("Offers", offers, "pipeline")}${step("Rejected", n("rejected"), "pipeline")}</div></section>`;
 }
 function statsRow(){
   const ov = S.ov, c = ov.counts || {};
@@ -345,7 +347,7 @@ function statsRow(){
     <div class="stat"><small>Drafts ready</small><b>${ov.drafts ?? 0}</b></div>
     <div class="stat"><small>Applied by email</small><b>${applied}</b></div>
     <div class="stat"><small>Reply rate</small><b>${ov.reply_rate != null ? ov.reply_rate + "%" : "–"}</b></div>
-    <div class="stat"><small>Interviews</small><b>${(c.interview || 0) + (c.offer || 0)}</b></div>
+    <div class="stat"><small>Interviews</small><b>${c.interview || 0}</b></div>
     <div class="stat"><small>Sent today</small><b>${ov.sent_today ?? 0}<span class="muted small"> / ${ov.daily_cap ?? ""}</span></b></div>
   </div>`;
 }
@@ -628,10 +630,15 @@ async function renderPipeline(){
   const col = (title, list, cls, hint, lane) => html`<div class="lane ${lane}"><h4>${title}<span>${list.length}</span></h4><div class="lane-body">${list.length ? list.map(j => html`<div class="card pcard" data-act="details" data-job="${j.id}" data-sel><i class="avatar">${String(j.company || "?").trim().charAt(0)}</i><div><b>${j.company || "Unknown"}</b><div class="small muted">${j.role}</div><div class="small muted">${j.last_sent ? "sent " + ago(j.last_sent) : ""} ${j.reply_class ? html`<span class="tag ${cls}">${j.reply_class}</span>` : ""}</div></div></div>`) : html`<div class="muted small">${hint}</div>`}</div></div>`;
   const by = s => jobs.filter(j => j.status === s);
   const fd = S.ov.followup_after_days ?? 5;
-  return html`<div class="board">
+  const offers = by("offer");
+  // the newest mail update is kept as the first paragraph of the summary ("UPDATE: ...")
+  const note = j => String(j.summary || "").split("\n\n")[0].replace(/^UPDATE:\s*/, "");
+  return html`${offers.length ? html`<section class="card offers"><h3>Final offer${offers.length === 1 ? "" : "s"}</h3>
+    ${offers.map(j => html`<div class="offer" data-act="details" data-job="${j.id}" data-sel><i class="avatar">${String(j.company || "?").trim().charAt(0)}</i><div><b>${j.company || "Unknown"}</b> <span class="tag st-offer">offer</span><div class="small muted">${j.role}</div>${j.summary ? html`<p class="small">${note(j)}</p>` : ""}</div></div>`)}</section>` : ""}
+    <div class="board">
     ${col("Applied, waiting", applied, "", "Applications you send show up here.", "l-applied")}
     ${col("Replied", by("replied"), "", "Replies are matched from Gmail automatically.", "l-replied")}
-    ${col("Interview / offer", [...by("interview"), ...by("offer")], "ok", "Positive replies land here.", "l-interview")}
+    ${col("Interview", by("interview"), "ok", "Positive replies land here.", "l-interview")}
     ${col("Rejected", by("rejected"), "flag", "—", "l-rejected")}</div>
     <div class="row" style="margin-top:12px"><button class="btn" data-act="checkreplies">↻ Check Gmail for replies</button>
     <span class="muted small">Also runs with every daily run. Follow-ups are drafted after ${fd} days of silence.</span></div>`;
